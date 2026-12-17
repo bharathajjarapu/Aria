@@ -1,0 +1,1278 @@
+---
+import {
+    Settings,
+    SlidersHorizontal,
+    Sun,
+    Moon,
+    Globe,
+    LayoutGrid,
+    Sparkles,
+    Keyboard,
+    Shield,
+    X,
+    Plus,
+    ChevronRight,
+    Pin,
+    RotateCcw,
+    Search,
+    Star,
+    Zap,
+    Heart,
+    ListOrdered,
+    GripVertical,
+    ChevronUp,
+    ChevronDown,
+    Upload,
+    Download,
+    Info,
+} from "@lucide/astro";
+import icons from "./icons.js";
+import Picker from "./picker.astro";
+
+const groups = [
+    ["AI", Sparkles, "AI assistants", "AI assistant"],
+    ["Apps", LayoutGrid, "Apps", "App · Open only"],
+    ["Sites", Globe, "Searchable sites", "Searchable site"],
+    ["Search", Search, "Search engines", "Search engine"],
+] as const;
+const tabs = [
+    ["General", SlidersHorizontal],
+    ["Appearance", Sun],
+    ...groups,
+    ["Tab order", ListOrdered, "Tab order"],
+    ["Privacy", Shield],
+    ["Keyboard", Keyboard],
+    ["About", Info],
+] as const;
+
+const symbols = [
+    ["star", Star],
+    ["bolt", Zap],
+    ["heart", Heart],
+] as const;
+
+const bindings = [
+    ["Go to destination", "Enter"],
+    ["Open in a new tab", "Shift + Enter"],
+    ["Switch destination", "Tab"],
+    ["Select suggestion", "↑  ↓  or  → at end"],
+    ["Cycle suggestions", "←  →"],
+    ["Clear or cancel", "Esc"],
+    ["Pinned shortcuts", "Hold Shift"],
+    ["Open settings", "⌘ / Ctrl + ,"],
+];
+---
+
+<div id="tools">
+    <button id="mode" aria-label="Switch theme" title="Switch theme">
+        <Moon size={21} />
+        <Sun size={21} />
+    </button>
+    <button id="gear" aria-label="Settings" title="Settings">
+        <Settings size={21} />
+    </button>
+</div>
+<dialog id="settings" aria-label="Aria settings" closedby="any">
+    <aside>
+        <strong>
+            <ChevronRight size={18} stroke-width={3} />
+            Settings
+        </strong>
+        <nav aria-label="Settings">
+            {tabs.map(([name, Icon, group], index) => (
+                <button
+                    aria-current={index === 0 ? "page" : undefined}
+                    aria-controls={group ? "shortcuts" : name.toLowerCase()}
+                    data-group={group}
+                >
+                    <Icon size={16} stroke-width={1.8} />
+                    {name}
+                </button>
+            ))}
+        </nav>
+    </aside>
+    <header>
+        <h1>General</h1>
+        <form method="dialog">
+            <button aria-label="Close settings" autofocus>
+                <X size={16} />
+            </button>
+        </form>
+    </header>
+    <article>
+        <section id="general">
+            <div class="group">
+                <div>
+                    <label for="engine">Search engine</label>
+                    <select id="engine" name="engine">
+                        <button>
+                            <selectedcontent></selectedcontent>
+                        </button>
+                    </select>
+                </div>
+                <div>
+                    <label for="assistant">
+                        <span>
+                            Default AI <kbd>!ai</kbd>
+                        </span>
+                    </label>
+                    <select id="assistant" name="assistant"></select>
+                </div>
+                <div>
+                    <label for="tab">Open in new tab</label>
+                    <input id="tab" type="checkbox" role="switch" name="tab" />
+                </div>
+                <div>
+                    <label for="prompts">Copy prompts</label>
+                    <input
+                        id="prompts"
+                        type="checkbox"
+                        role="switch"
+                        name="copy"
+                    />
+                </div>
+                <div>
+                    <span>Backups</span>
+                    <div id="backups">
+                        <input
+                            type="file"
+                            id="file"
+                            accept=".json,application/json"
+                            hidden
+                        />
+                        <button id="import">
+                            <Upload size={15} />
+                            Import
+                        </button>
+                        <button id="export">
+                            <Download size={15} />
+                            Export
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <p id="notice" aria-live="polite"></p>
+        </section>
+        <section id="appearance" hidden>
+            <div class="backgrounds">
+                <Picker mode="light" />
+                <Picker mode="dark" />
+            </div>
+            <div class="group">
+                <div>
+                    <label for="theme">Theme</label>
+                    <select id="theme" name="theme">
+                        <option value="auto">System</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="thin">Thin Outline</label>
+                    <input
+                        id="thin"
+                        type="checkbox"
+                        role="switch"
+                        name="thin"
+                    />
+                </div>
+                <div>
+                    <label for="uppercase">Uppercase Text</label>
+                    <input
+                        id="uppercase"
+                        type="checkbox"
+                        role="switch"
+                        name="uppercase"
+                    />
+                </div>
+                <div>
+                    <label for="textureToggle">Pattern</label>
+                    <input
+                        id="textureToggle"
+                        type="checkbox"
+                        role="switch"
+                        name="pattern"
+                    />
+                </div>
+                <div>
+                    <label for="motion">Motion</label>
+                    <select id="motion" name="motion">
+                        <option value="smooth">Smooth</option>
+                        <option value="fast">Quick</option>
+                        <option value="off">Off</option>
+                    </select>
+                </div>
+            </div>
+        </section>
+        <section id="shortcuts" hidden>
+            <div id="order" hidden>
+                <div class="tools">
+                    <span id="orderCount" aria-live="polite"></span>
+                    <button id="resetOrder">
+                        <RotateCcw size={14} />
+                        Reset
+                    </button>
+                    <select id="destination" aria-label="Add destination">
+                        <button>
+                            <Plus size={15} />
+                            Add destination
+                        </button>
+                        <option value="" hidden>
+                            Add destination
+                        </option>
+                    </select>
+                </div>
+                <template id="choice">
+                    <option class="edit">
+                        <span class="badge"></span>
+                        <span></span> <kbd></kbd>
+                    </option>
+                </template>
+                <div id="sequence"></div>
+                <template id="position">
+                    <div class="edit">
+                        <GripVertical size={16} />
+                        <span class="badge"></span>
+                        <span></span>
+                        <kbd></kbd>
+                        <small>Default</small>
+                        <button>
+                            <ChevronUp size={16} />
+                        </button>
+                        <button>
+                            <ChevronDown size={16} />
+                        </button>
+                        <button>
+                            <X size={15} />
+                        </button>
+                    </div>
+                </template>
+            </div>
+            <div class="library">
+                <div class="tools">
+                    <label>
+                        <Search size={15} />
+                        <input
+                            type="search"
+                            id="filter"
+                            placeholder="Find shortcut"
+                            aria-label="Find shortcut"
+                        />
+                    </label>
+                    <select
+                        id="restore"
+                        aria-label="Restore deleted shortcut"
+                        hidden
+                    ></select>
+                    <button
+                        id="pinned"
+                        aria-label="Pinned only"
+                        title="Pinned only"
+                    >
+                        <Pin size={15} />
+                    </button>
+                    <button id="new">
+                        <Plus size={15} />
+                        Add
+                    </button>
+                </div>
+                <div id="list">
+                    <span hidden>No matches</span>
+                </div>
+                <template id="row">
+                    <button class="edit">
+                        <span class="badge"></span>
+                        <span></span>
+                        <kbd></kbd>
+                        <ChevronRight size={15} />
+                    </button>
+                </template>
+            </div>
+            <form id="add" hidden>
+                <div class="detail">
+                    <div class="identity">
+                        <b></b>
+                        <button
+                            type="button"
+                            id="pin"
+                            title="Show in the Shift menu"
+                        >
+                            <Pin size={14} />
+                            <span></span>
+                        </button>
+                    </div>
+                    <div id="preview" aria-hidden="true">
+                        <svg width="0" height="0" style="position:absolute">
+                            <clipPath
+                                id="bulge"
+                                clipPathUnits="objectBoundingBox"
+                            >
+                                <path d="M0 0C0 .3 1 .2 1 .5S0 .7 0 1Z" />
+                            </clipPath>
+                        </svg>
+                        <div class="wave">
+                            <svg width="100%" height="100%">
+                                <pattern
+                                    id="repeat"
+                                    width="90"
+                                    height="30"
+                                    patternUnits="userSpaceOnUse"
+                                    patternTransform="rotate(-30)"
+                                >
+                                    <text y="17"></text>
+                                </pattern>
+                                <rect
+                                    width="100%"
+                                    height="100%"
+                                    fill="url(#repeat)"
+                                />
+                            </svg>
+                            <span></span>
+                            <small></small>
+                        </div>
+                        <b></b>
+                    </div>
+                    <div id="custom">
+                        <label>
+                            Name
+                            <input
+                                name="title"
+                                maxlength="40"
+                                placeholder="Optional"
+                            />
+                        </label>
+                        <label>
+                            Type
+                            <select name="group">
+                                {groups.map(([, , group, label]) => (
+                                    <option value={group}>{label}</option>
+                                ))}
+                            </select>
+                        </label>
+                        <label>
+                            Website
+                            <input
+                                name="url"
+                                required
+                                placeholder="https://docs.astro.build"
+                            />
+                        </label>
+                        <label>
+                            Search URL
+                            <input
+                                name="search"
+                                required
+                                placeholder="https://example.org/search?q="
+                            />
+                        </label>
+                    </div>
+                    <div class="triggers">
+                        <label>
+                            Shortcut
+                            <input
+                                name="key"
+                                required
+                                pattern="[a-zA-Z0-9_\-]+"
+                                maxlength="24"
+                                placeholder="docs"
+                            />
+                        </label>
+                        <div>
+                            <label for="alias">Aliases</label>
+                            <div id="aliases">
+                                <input
+                                    id="alias"
+                                    placeholder="Add alias"
+                                    maxlength="100"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="options">
+                        <div>
+                            Icon
+                            <div class="choices">
+                                <label>
+                                    <input
+                                        type="radio"
+                                        name="icon"
+                                        value=""
+                                        checked
+                                    />
+                                    Default
+                                </label>
+                                {symbols.map(([name, Icon]) => (
+                                    <label>
+                                        <input
+                                            type="radio"
+                                            name="icon"
+                                            value={name}
+                                            aria-label={name}
+                                        />
+                                        <Icon size={15} />
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            Background
+                            <Picker mode="shortcut" />
+                        </div>
+                        {["tone", "pattern"].map((name) => (
+                            <div>
+                                {name === "tone" ? "Text & icon" : "Pattern"}
+                                <div class="choices">
+                                    {(name === "tone"
+                                        ? ["Auto", "Dark", "Light"]
+                                        : ["Default", "On", "Off"]
+                                    ).map((option, index) => (
+                                        <label>
+                                            <input
+                                                type="radio"
+                                                name={name}
+                                                value={
+                                                    index
+                                                        ? option.toLowerCase()
+                                                        : ""
+                                                }
+                                                checked={index === 0}
+                                            />
+                                            {option}
+                                        </label>
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <p role="status"></p>
+                <div class="actions">
+                    <button type="button" id="back">
+                        Cancel
+                    </button>
+                    <button type="button" id="toggle"></button>
+                    <button type="button" id="remove">
+                        Delete
+                    </button>
+                    <button type="button" id="resetSite">
+                        Restore default
+                    </button>
+                    <button class="primary">Save</button>
+                </div>
+            </form>
+        </section>
+        <section id="privacy" hidden>
+            <div class="group">
+                <div>
+                    <label for="remote">Google suggestions</label>
+                    <input
+                        id="remote"
+                        type="checkbox"
+                        role="switch"
+                        name="remote"
+                    />
+                </div>
+                <div>
+                    <label for="remember">Save searches</label>
+                    <input
+                        id="remember"
+                        type="checkbox"
+                        role="switch"
+                        name="remember"
+                    />
+                </div>
+                <div>
+                    <span id="count"></span>
+                    <button id="clear">Clear history</button>
+                </div>
+            </div>
+            <p>
+                Suggestions send text to Google as you type. Use an AI shortcut
+                first to exclude prompts.
+            </p>
+        </section>
+        <section id="keyboard" hidden>
+            <div class="group keys">
+                <div>
+                    <label for="hotkeys">Keyboard shortcuts</label>
+                    <input
+                        id="hotkeys"
+                        type="checkbox"
+                        role="switch"
+                        name="hotkeys"
+                    />
+                </div>
+                <div>
+                    <label for="showHints">Keyboard hints</label>
+                    <input
+                        id="showHints"
+                        type="checkbox"
+                        role="switch"
+                        name="hints"
+                    />
+                </div>
+                {bindings.map(([action, key]) => (
+                    <div>
+                        {action}
+                        <kbd>{key}</kbd>
+                    </div>
+                ))}
+            </div>
+        </section>
+        <section id="about" hidden>
+            <img
+                src="/favicon.svg"
+                alt=""
+                width="64"
+                height="64"
+                loading="lazy"
+            />
+            <h2>Aria</h2>
+            <p>Aria is a Homepage built with Astro and TypeScript.</p>
+            <p>
+                Made with ❤️ and 💻 by{" "}
+                <a
+                    href="https://github.com/bharathajjarapu"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    Bharath
+                </a>
+            </p>
+            <a
+                href="https://github.com/bharathajjarapu/Aria"
+                target="_blank"
+                rel="noreferrer"
+            >
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 240 240"
+                    fill="currentColor"
+                    aria-hidden="true"
+                >
+                    <path d={icons.gh} />
+                </svg>
+                Aria on GitHub
+            </a>
+        </section>
+    </article>
+    <template id="reset">
+        <button class="reset" type="button">
+            <RotateCcw size={14} />
+        </button>
+    </template>
+</dialog>
+
+<style>
+    #tools button {
+        position: fixed;
+        right: 22px;
+        display: grid;
+        padding: 10px;
+        opacity: 0.6;
+        transition: opacity 0.15s;
+    }
+    #tools button:hover,
+    #tools button:focus-visible {
+        opacity: 1;
+    }
+    #mode {
+        top: 20px;
+    }
+    #gear {
+        bottom: 20px;
+    }
+    #mode :global(svg) {
+        grid-area: 1 / 1;
+        color: light-dark(var(--text), transparent);
+    }
+    #mode :global(svg:last-child) {
+        color: light-dark(transparent, var(--text));
+    }
+    dialog {
+        --line: light-dark(#18181b19, #ffffff1c);
+        --muted: light-dark(#666971, #acaeb7);
+        --soft: light-dark(#171a220e, #ffffff10);
+        --background: light-dark(#fff, #222327);
+        width: min(800px, 94vw);
+        height: min(560px, 90vh);
+        background: var(--background);
+        color: var(--ink);
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        box-shadow:
+            0 20px 64px #11141d24,
+            0 3px 12px #11141d0d;
+        font:
+            14px/1.45 -apple-system,
+            BlinkMacSystemFont,
+            system-ui,
+            sans-serif;
+        letter-spacing: -0.01em;
+        overscroll-behavior: contain;
+    }
+    dialog[open] {
+        display: grid;
+        grid-template: 68px minmax(0, 1fr) / 192px minmax(0, 1fr);
+        animation: enter calc(var(--speed) * 0.45) ease-out;
+    }
+    @keyframes enter {
+        from {
+            opacity: 0;
+            transform: scale(0.98) translateY(4px);
+        }
+    }
+    dialog::backdrop {
+        background: #11152126;
+    }
+    dialog :where(button, select, [role="switch"]):focus-visible {
+        outline: 2px solid var(--muted);
+        outline-offset: 2px;
+    }
+    input:not([type]),
+    #filter {
+        outline: none;
+    }
+    aside {
+        grid-row: span 2;
+        padding: 0 10px;
+        background: light-dark(#f7f8fa, #1b1c20);
+        border-right: 1px solid var(--line);
+        overflow: auto;
+    }
+    strong,
+    button,
+    #about > a,
+    header,
+    #backups,
+    .group > div,
+    .tools,
+    .actions,
+    label:not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+    }
+    strong {
+        height: 68px;
+        margin-left: 7px;
+        gap: 5px;
+        font-size: 15px;
+        letter-spacing: -0.035em;
+        font-weight: 650;
+    }
+    button {
+        justify-content: center;
+        border-radius: 7px;
+        font-weight: 500;
+        transition: background calc(var(--speed) * 0.3);
+    }
+    button[hidden] {
+        display: none;
+    }
+    nav button {
+        width: 100%;
+        justify-content: start;
+        gap: 10px;
+        padding: 9px 11px;
+        margin-bottom: 4px;
+        color: var(--muted);
+    }
+    nav button:not([data-group]) + [data-group],
+    nav [data-group] + button:not([data-group]) {
+        margin-top: 18px;
+    }
+    button:hover:enabled,
+    #about > a:hover {
+        background: var(--soft);
+        color: inherit;
+    }
+    nav button[aria-current] {
+        background: var(--line);
+        color: inherit;
+        font-weight: 600;
+    }
+    header {
+        justify-content: space-between;
+        padding: 0 20px 0 30px;
+    }
+    header button,
+    .reset {
+        width: 30px;
+        height: 30px;
+        color: var(--muted);
+    }
+    h1 {
+        font-size: 18px;
+        font-weight: 650;
+        letter-spacing: -0.035em;
+    }
+    article {
+        overflow: auto;
+        padding: 0 30px 22px;
+    }
+    p {
+        margin: 16px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.5;
+    }
+    .group > div {
+        min-height: 62px;
+        justify-content: space-between;
+    }
+    .group > div + div {
+        border-top: 1px solid var(--line);
+    }
+    #backups button {
+        flex: 1;
+        gap: 6px;
+    }
+    #notice {
+        margin: 0;
+        text-align: right;
+    }
+    .group label {
+        flex: 1;
+        cursor: pointer;
+    }
+    .keys > div {
+        min-height: 46px;
+    }
+    .keys:has(#hotkeys:not(:checked)) > div:not(:first-child) {
+        display: none;
+    }
+    #appearance .group > div {
+        min-height: 56px;
+    }
+    #about:not([hidden]) {
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        min-height: 100%;
+        padding-bottom: 46px;
+    }
+    #about h2 {
+        font: 800 34px/1.1 var(--font);
+        letter-spacing: -0.04em;
+        margin: 14px 0 0;
+    }
+    #about p {
+        margin: 6px 0 0;
+    }
+    #about p a {
+        color: var(--ink);
+        text-underline-offset: 3px;
+    }
+    #about > a {
+        margin-top: 20px;
+        text-decoration: none;
+    }
+    kbd {
+        font:
+            12px ui-monospace,
+            monospace;
+        color: var(--muted);
+        background: var(--soft);
+        padding: 3px 6px;
+        border-radius: 5px;
+    }
+    select,
+    #add input:not([type]),
+    #aliases,
+    #filter,
+    .actions button,
+    #backups button,
+    #about > a,
+    #clear,
+    #new,
+    #pin,
+    #pinned {
+        font: inherit;
+        font-size: 13px;
+        padding: 0 11px;
+        border-radius: 7px;
+        color: inherit;
+        height: 34px;
+        border: 1px solid var(--line);
+        background: var(--background);
+        box-shadow: 0 1px 2px #10132009;
+    }
+    #filter:focus,
+    #add input:not([type]):focus,
+    #aliases:focus-within {
+        border-color: color-mix(in srgb, var(--ink) 36%, transparent);
+    }
+    select,
+    [role="switch"] {
+        cursor: pointer;
+    }
+    select,
+    #backups {
+        width: 184px;
+    }
+    select {
+        height: 36px;
+        font-weight: 500;
+        text-overflow: ellipsis;
+        transition: border-color calc(var(--speed) * 0.3);
+    }
+    select:hover {
+        border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+    }
+    @media (forced-colors: none) {
+        @supports (appearance: base-select) {
+            select,
+            select::picker(select) {
+                appearance: base-select;
+            }
+            select {
+                align-items: center;
+                gap: 10px;
+                overflow: hidden;
+            }
+            select > button {
+                display: contents;
+            }
+            selectedcontent {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            select:open {
+                border-color: var(--muted);
+            }
+            select::picker-icon {
+                content: "";
+                width: 6px;
+                height: 6px;
+                margin-right: 3px;
+                flex: none;
+                border: solid var(--muted);
+                border-width: 0 1.5px 1.5px 0;
+                transform: translateY(-2px) rotate(45deg);
+                transition: transform calc(var(--speed) * 0.35);
+            }
+            select:open::picker-icon {
+                transform: translateY(2px) rotate(225deg);
+            }
+            select::picker(select) {
+                width: anchor-size(width);
+                margin-block: 5px;
+                padding: 4px;
+                max-height: min(280px, 45vh);
+                scrollbar-width: none;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                background: light-dark(#fff, #2b2c31);
+                color: var(--ink);
+                box-shadow:
+                    0 8px 24px #11141d1a,
+                    0 2px 5px #11141d12;
+                animation: enter calc(var(--speed) * 0.3) ease-out;
+            }
+            select :global(option) {
+                gap: 10px;
+                padding: 8px 10px;
+                border-radius: 6px;
+                font: inherit;
+                font-weight: 400;
+                white-space: normal;
+                overflow-wrap: anywhere;
+                cursor: pointer;
+            }
+            select :global(option:checked) {
+                background: var(--line);
+                font-weight: 600;
+            }
+            select :global(option::checkmark) {
+                order: 1;
+                margin-left: auto;
+            }
+            select :global(option:hover),
+            select :global(option:focus-visible) {
+                background: var(--soft);
+                outline: none;
+            }
+        }
+        [role="switch"] {
+            appearance: none;
+            padding: 2px;
+            margin: 0;
+            width: 36px;
+            border-radius: 24px;
+            background: light-dark(#c8cbd2, #555861);
+            transition: background calc(var(--speed) * 0.4);
+        }
+        [role="switch"]::before {
+            content: "";
+            display: block;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--background);
+            box-shadow: 0 1px 3px #0002;
+            transition: transform calc(var(--speed) * 0.4);
+        }
+        [role="switch"]:checked {
+            background: var(--ink);
+        }
+        [role="switch"]:checked::before {
+            transform: translateX(16px);
+        }
+    }
+    article:has(#shortcuts:not([hidden])) {
+        padding-bottom: 0;
+    }
+    #shortcuts {
+        height: 100%;
+    }
+    .library:not([hidden]),
+    #order:not([hidden]),
+    #add:not([hidden]) {
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+    }
+    .identity,
+    .options > div,
+    .choices,
+    #aliases {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    #pin {
+        margin-left: auto;
+    }
+    .tools {
+        margin-bottom: 10px;
+    }
+    .tools label {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        color: var(--muted);
+    }
+    .tools label :global(svg) {
+        position: absolute;
+        left: 10px;
+    }
+    #filter {
+        width: 100%;
+        padding-left: 32px;
+        color: var(--ink);
+    }
+    #pinned {
+        width: 34px;
+        padding: 0;
+    }
+    #pinned[aria-pressed="true"] {
+        background: var(--line);
+    }
+    #list,
+    #sequence,
+    .detail {
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+    #restore {
+        width: 120px;
+    }
+    #orderCount,
+    #resetOrder {
+        font-size: 13px;
+        color: var(--muted);
+    }
+    #orderCount {
+        margin-right: auto;
+        line-height: 34px;
+    }
+    #resetOrder {
+        padding: 8px;
+    }
+    #destination {
+        width: auto;
+        height: 34px;
+    }
+    #destination::picker-icon,
+    #destination option::checkmark {
+        display: none;
+    }
+    #destination::picker(select) {
+        width: 244px;
+        position-area: bottom span-left;
+        justify-self: end;
+    }
+    #sequence .edit {
+        display: flex;
+        align-items: center;
+        padding: 8px;
+        gap: 8px;
+        font-weight: 500;
+    }
+    #sequence button {
+        color: var(--muted);
+        width: 28px;
+        height: 28px;
+        flex: none;
+    }
+    #sequence [draggable="true"] {
+        cursor: grab;
+    }
+    #sequence [draggable="true"]:hover {
+        background: var(--soft);
+    }
+    #sequence [draggable="true"].drop {
+        background: var(--line);
+    }
+    #sequence .edit:first-child > :global(svg) {
+        visibility: hidden;
+    }
+    #sequence .edit:first-child button,
+    #sequence .edit:not(:first-child) small {
+        display: none;
+    }
+    #sequence small,
+    .edit.off {
+        color: var(--muted);
+    }
+    #remove {
+        color: light-dark(#b42330, #ff939b);
+    }
+    #list {
+        margin-left: -10px;
+        padding-bottom: 12px;
+    }
+    .edit {
+        width: 100%;
+        padding: 10px;
+        gap: 12px;
+        justify-content: start;
+        border-radius: 9px;
+    }
+    #list button:focus-visible {
+        background: var(--line);
+        outline: none;
+    }
+    .edit > :global(svg) {
+        flex: none;
+        color: var(--muted);
+    }
+    .edit span + span,
+    .edit kbd,
+    .identity b {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .edit kbd {
+        margin-left: auto;
+        max-width: 45%;
+    }
+    .badge {
+        display: grid;
+        place-items: center;
+        height: 27px;
+        width: 27px;
+        flex: none;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--brand) 17%, var(--background));
+        color: color-mix(in srgb, var(--brand) 66%, var(--ink));
+    }
+    .badge :global(svg) {
+        width: 17px;
+        height: 17px;
+    }
+    [aria-pressed="true"] :global(.lucide-pin) {
+        fill: currentColor;
+    }
+    #add {
+        font-size: 13px;
+    }
+    .detail {
+        padding: 3px;
+    }
+    .identity b {
+        font-size: 16px;
+        letter-spacing: -0.025em;
+    }
+    #preview {
+        background: var(--paper);
+        color: var(--text);
+        position: relative;
+        display: grid;
+        grid-template-columns: 35% 1fr;
+        height: 98px;
+        overflow: hidden;
+        border-radius: 10px;
+        margin: 12px 0;
+        text-align: center;
+        font: 800 22px var(--font);
+        text-transform: var(--case);
+    }
+    #preview b {
+        align-self: center;
+        margin-right: 8%;
+    }
+    #preview:not(.open):before {
+        position: absolute;
+        content: "";
+        inset: -3px 64% -3px 0;
+        clip-path: url(#bulge);
+        background: currentColor;
+    }
+    .wave {
+        position: relative;
+        display: grid;
+        place-content: center;
+        gap: 4px;
+        padding-right: 12%;
+        font-size: 13px;
+        color: var(--label);
+        background: var(--brand);
+        clip-path: url(#bulge);
+    }
+    .wave > svg {
+        display: var(--texture, block);
+        position: absolute;
+        inset: 0;
+        fill: currentColor;
+        opacity: 0.16;
+    }
+    .wave span :global(svg) {
+        display: block;
+        margin: auto;
+        width: 28px;
+        height: 28px;
+    }
+    #preview.open .wave {
+        grid-column: span 2;
+        clip-path: none;
+        padding: 0;
+    }
+    #preview.open b {
+        display: none;
+    }
+    #custom label,
+    .options > div {
+        height: 46px;
+        justify-content: space-between;
+    }
+    #custom :is(input, select) {
+        width: 70%;
+    }
+    .triggers {
+        display: grid;
+        grid-template-columns: 24% 1fr;
+        gap: 12px;
+        margin-bottom: 10px;
+    }
+    .triggers label {
+        display: block;
+        font-weight: 550;
+    }
+    .triggers input[name="key"],
+    #aliases {
+        margin-top: 5px;
+        width: 100%;
+    }
+    #aliases {
+        flex-wrap: wrap;
+        gap: 4px;
+        height: auto;
+        padding: 4px 6px;
+    }
+    #aliases :global(button) {
+        background: var(--soft);
+        font: 12px monospace;
+        padding: 4px 6px;
+        border-radius: 5px;
+    }
+    #add #alias {
+        flex: 1;
+        min-width: 65px;
+        width: 65px;
+        border: 0;
+        box-shadow: none;
+        padding: 0 3px;
+        height: 24px;
+    }
+    .options > div + div {
+        border-top: 1px solid var(--line);
+    }
+    .choices {
+        background: var(--soft);
+        border-radius: 8px;
+        padding: 3px;
+        gap: 1px;
+        color: var(--muted);
+    }
+    .choices label {
+        position: relative;
+        padding: 0 10px;
+        height: 26px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 500;
+    }
+    .choices input {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        width: 100%;
+        margin: 0;
+        cursor: pointer;
+    }
+    .choices label:hover {
+        color: var(--ink);
+    }
+    .choices label:has(:checked) {
+        background: var(--ink);
+        color: var(--background);
+    }
+    .choices label:has(:focus-visible) {
+        outline: 2px solid var(--muted);
+    }
+    .actions {
+        padding: 14px 0;
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+    }
+    #add p {
+        margin: 0;
+    }
+    #back {
+        margin-right: auto;
+    }
+    #new,
+    #destination,
+    .actions .primary {
+        background: var(--ink);
+        color: var(--background);
+        gap: 6px;
+    }
+    #new:hover,
+    #destination:hover,
+    .primary:hover:not(:disabled) {
+        opacity: 0.86;
+        background: var(--ink);
+        color: var(--background);
+    }
+    button:disabled {
+        opacity: 0.5;
+        cursor: default;
+    }
+    [role="status"],
+    #notice.error {
+        color: light-dark(#bc3030, #ffa3a3);
+    }
+    .backgrounds {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 12px;
+    }
+</style>

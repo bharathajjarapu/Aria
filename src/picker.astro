@@ -1,0 +1,113 @@
+---
+import { Moon, Sun, Pipette, RotateCcw } from '@lucide/astro'
+
+interface Props { mode: 'light' | 'dark' | 'shortcut' }
+const { mode } = Astro.props
+const label = mode[0].toUpperCase() + mode.slice(1)
+const Icon = mode === 'light' ? Sun : Moon
+const colors = {
+  light: ['#ffffff', '#dfe3e8', '#dbeafe', '#e7def7', '#f8dfe7', '#f7ebd8', '#dcefe5'],
+  dark: ['#09090b', '#191b20', '#152439', '#29213b', '#351f2c', '#302821', '#142d28'],
+  shortcut: ['#ff2929', '#ff9955', '#ffd267', '#59dba1', '#77b7ff', '#b39aff', '#ec8abc'],
+}[mode]
+const panel = mode + '-picker'
+---
+<div class="picker">
+  <button type="button" id={mode} popovertarget={panel} aria-label={label + ' background'}>
+    {mode !== 'shortcut' && <span class="sample" style={{colorScheme: mode}}>
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs>
+          <path id={mode + '-curve'} d="M0 0 C0 40 50 30 50 50 C50 70 0 60 0 100" />
+          <clipPath id={mode + '-clip'}><use href={'#' + mode + '-curve'} /></clipPath>
+        </defs>
+        <use href={'#' + mode + '-curve'} fill="var(--neutral)" />
+        <g clip-path={'url(#' + mode + '-clip)'}>
+          <text transform="rotate(-30 20 50)" x="-8" y="54">ARIA ARIA</text>
+        </g>
+        <use href={'#' + mode + '-curve'} fill="none" stroke="currentColor" stroke-width="4" />
+      </svg>
+      Aria
+    </span>}
+    <span class="caption">
+      {mode === 'shortcut' ? <span class="dot"></span> : <><Icon size={15} />{label}</>}
+      <code></code><Pipette size={14} />
+    </span>
+  </button>
+  <div popover id={panel} aria-label={label + ' background'} role="group">
+    <div class="shade" role="slider" tabindex="0" aria-label="Color" aria-valuenow="0"
+      aria-description="Left and right adjust saturation. Up and down adjust brightness."></div>
+    <div class="hue" role="slider" tabindex="0" aria-label="Hue" aria-valuenow="0" aria-valuemax="360"></div>
+    <div class="palette">
+      {colors.map(color => <button type="button" style={{background: color}} value={color} aria-label={color}></button>)}
+    </div>
+    <div class="controls">
+      <input aria-label={label + ' hex color'} maxlength="7" spellcheck="false" />
+      <button type="button" class="restore" aria-label={'Reset ' + label + ' background'} title="Reset background"><RotateCcw size={15} /></button>
+      <button type="button" class="done" popovertarget={panel} popovertargetaction="hide">Done</button>
+    </div>
+  </div>
+</div>
+
+<style>
+  button { display: flex; align-items: center; justify-content: center; border-radius: 7px }
+  button:focus-visible { outline: 2px solid var(--muted); outline-offset: 2px }
+  .picker > button {
+    display: block; width: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 11px;
+    transition: border-color calc(var(--speed) * .3);
+  }
+  .picker > button:hover, .picker:has(:popover-open) > button { border-color: var(--muted) }
+  .sample {
+    height: 112px; position: relative; display: grid; place-items: center; padding-left: 42px;
+    background: var(--paper); color: var(--text); font: 800 22px var(--font); text-transform: var(--case);
+  }
+  .sample svg { height: 100%; position: absolute; left: 0 }
+  .sample text { display: var(--texture, block); fill: #fff6; font: 800 12px var(--font) }
+  .caption, .palette, .controls { display: flex; align-items: center; gap: 8px }
+  .caption { padding: 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 550 }
+  #shortcut { border-radius: 7px }
+  #shortcut .caption { border: none; padding: 6px 9px; gap: 10px }
+  .dot { width: 17px; height: 17px; border-radius: 50%; background: var(--swatch, var(--neutral)); border: 1px solid var(--line) }
+  code, input { font: 12px ui-monospace, monospace; text-transform: uppercase }
+  code { margin-left: auto; color: var(--muted) }
+  .caption :global(svg:last-child) { color: var(--muted) }
+  [popover] {
+    width: 282px; padding: 16px; border: 1px solid var(--line); border-radius: 13px;
+    color: var(--ink); background: var(--background); box-shadow: 0 12px 36px #11141d26, 0 2px 6px #11141d14;
+  }
+  @supports (position-area: bottom) {
+    [popover] { inset: auto; position-area: bottom; margin: 7px 0; position-try-fallbacks: flip-block }
+    #shortcut-picker { position-area: left; margin: 0 8px }
+  }
+  [role=slider] { position: relative; touch-action: none; user-select: none; forced-color-adjust: none }
+  [role=slider]:focus-visible { outline: 2px solid var(--muted); outline-offset: 4px }
+  .shade {
+    height: 142px; border-radius: 8px; cursor: crosshair;
+    background: linear-gradient(transparent, black), linear-gradient(to right, white, transparent), var(--hue);
+  }
+  .hue {
+    height: 10px; margin-top: 17px; border-radius: 6px; cursor: pointer;
+    background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+  }
+  .hue::before { content: ''; position: absolute; inset: -6px 0 }
+  [role=slider]::after {
+    content: ''; position: absolute; left: var(--left); top: var(--top, 50%); translate: -50% -50%;
+    width: 12px; height: 12px; border: 2.5px solid white; border-radius: 50%; background: var(--hue);
+    box-shadow: 0 0 0 1px #0002, 0 1px 4px #0005;
+  }
+  .shade::after { background: var(--swatch) }
+  .palette { margin: 18px 0 15px; justify-content: space-between }
+  .palette button { width: 23px; height: 23px; border-radius: 50%; border: 1px solid var(--line) }
+  .palette button:is(:hover,[aria-pressed=true]) { outline: 1.5px solid var(--ink); outline-offset: 2px }
+  .controls { position: relative; font-size: 13px }
+  .controls::before {
+    content: ''; position: absolute; left: 10px; width: 16px; height: 16px; pointer-events: none;
+    background: var(--swatch); border-radius: 4px; border: 1px solid var(--line);
+  }
+  input { width: 108px; height: 34px; padding: 0 10px 0 36px; border-radius: 7px; border: 1px solid var(--line); outline: none }
+  input:focus { border-color: var(--muted) }
+  .restore { height: 32px; width: 32px; color: var(--muted) }
+  .restore:disabled { opacity: .4; cursor: default }
+  .done:hover { opacity: .9 }
+  .restore:enabled:hover { background: var(--soft) }
+  .done { margin-left: auto; height: 34px; padding: 0 16px; background: var(--ink); color: var(--background) }
+</style>

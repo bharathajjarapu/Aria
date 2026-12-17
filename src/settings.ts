@@ -1,0 +1,113 @@
+import './picker'
+import { backup, book, initial, prefs, restore, save, sync } from './preferences'
+
+const dialog = document.querySelector<HTMLDialogElement>('#settings')!
+const tabs = dialog.querySelectorAll<HTMLButtonElement>('nav button')
+const sections = dialog.querySelectorAll('section')
+const title = dialog.querySelector('h1')!
+const article = dialog.querySelector('article')!
+const clear = dialog.querySelector<HTMLButtonElement>('#clear')!
+const file = dialog.querySelector<HTMLInputElement>('#file')!
+const notice = dialog.querySelector<HTMLElement>('#notice')!
+const shortcuts = dialog.querySelector<HTMLElement>('#shortcuts')!
+const reset = dialog.querySelector<HTMLTemplateElement>('#reset')!.content
+const fields = dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.group select, [role=switch]')
+let listed: typeof book | undefined
+
+function refresh() {
+  if (!shortcuts.hidden) {
+    import('./shortcuts').then(module => module.refresh())
+    return
+  }
+  clear.disabled = !prefs.history.length
+  dialog.querySelector('#count')!.textContent = 'Saved searches · ' + prefs.history.length
+  for (const field of fields) {
+    const name = field.name as keyof typeof prefs
+    if (field instanceof HTMLInputElement) field.checked = !!prefs[name]
+    else {
+      const choices = name === 'engine' ? book.web : name === 'assistant' ? book.bots : null
+      if (choices && listed !== book) {
+        field.options.length = 0
+        field.disabled = !choices.length
+        if (field.disabled) field.add(new Option('None enabled', ''))
+        else field.append(...choices.map(site => new Option(site.name, site.id)))
+      }
+      field.value = String(prefs[name])
+    }
+    const reset = field.parentElement!.querySelector<HTMLButtonElement>('.reset')!
+    reset.hidden = prefs[name] === initial[name] ||
+      (field instanceof HTMLSelectElement && !field.querySelector(`option[value="${initial[name]}"]`))
+  }
+  listed = book
+}
+
+for (const field of fields) {
+  const name = field.name as keyof typeof prefs
+  const button = reset.firstElementChild!.cloneNode(true) as HTMLButtonElement
+  button.title = 'Reset ' + field.labels![0].textContent
+  field.before(button)
+  button.onclick = () => {
+    save({ [name]: initial[name] })
+    refresh()
+    field.focus()
+  }
+  field.onchange = () => {
+    save({ [name]: field instanceof HTMLInputElement ? field.checked : field.value })
+    refresh()
+  }
+}
+
+dialog.querySelector<HTMLButtonElement>('#export')!.onclick = () => {
+  notice.textContent = ''
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([backup()], { type: 'application/json' }))
+  link.download = 'Aria-' + new Date().toLocaleDateString('sv-SE') + '.json'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+dialog.querySelector<HTMLButtonElement>('#import')!.onclick = () => {
+  notice.textContent = ''
+  file.click()
+}
+file.onchange = async () => {
+  const selected = file.files?.[0]
+  if (!selected) return
+  file.value = ''
+  notice.textContent = ''
+  notice.classList.remove('error')
+  try {
+    if (restore(await selected.text())) notice.textContent = 'Settings imported.'
+  } catch (error) {
+    notice.classList.add('error')
+    notice.textContent = error instanceof DOMException
+      ? 'Could not read or save the backup.'
+      : 'Choose a valid Aria backup.'
+  }
+}
+clear.onclick = () => {
+  save({ history: [] })
+  refresh()
+}
+tabs.forEach(tab => tab.addEventListener('click', () => {
+  tabs.forEach(button => button.removeAttribute('aria-current'))
+  tab.setAttribute('aria-current', 'page')
+  title.textContent = tab.dataset.group ?? tab.textContent
+  sections.forEach(section => section.hidden = section.id !== tab.getAttribute('aria-controls'))
+  article.scrollTop = 0
+  refresh()
+}))
+window.addEventListener('preferences', () => {
+  if (dialog.open && (shortcuts.hidden || shortcuts.querySelector('form')!.hidden)) refresh()
+})
+document.querySelector<HTMLButtonElement>('#mode')!.onclick = () => {
+  const dark = prefs.theme === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : prefs.theme === 'dark'
+  save({ theme: dark ? 'light' : 'dark' })
+  document.querySelector<HTMLElement>('#query')!.focus()
+}
+document.querySelector<HTMLButtonElement>('#gear')!.onclick = () => {
+  notice.textContent = ''
+  sync()
+  refresh()
+  dialog.showModal()
+  if (shortcuts.hidden) void import('./shortcuts')
+}
