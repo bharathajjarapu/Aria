@@ -42,6 +42,8 @@ Use **General → Backups** to move settings and shortcuts between browsers. Ari
 - **Save searches** keeps up to 50 completed web searches in your browser.
 - **Google suggestions** sends text to Google after a short pause. Type the shortcut first to keep a prompt out of suggestions.
 
+On the website, Google suggestions also carry your Google cookies, so Google can link what you type to your account. The extensions send no cookies.
+
 Prompt links may appear in browser history. Use **Copy & open** to paste a prompt manually.
 
 ## New tab extensions
@@ -79,6 +81,17 @@ The build writes static files to `dist/`. Install Chromium once before running t
 pnpm exec playwright-core install chromium
 pnpm test:browser
 pnpm test:extension
+```
+
+## Release
+
+Every push to `main` and every pull request is checked automatically. Nothing is published until you push a version tag, which runs the same checks and adds both extension ZIPs to a GitHub release.
+
+Update `version` in `chrome/manifest.json`, commit and push, then push a matching tag.
+
+```sh
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 Inspired by Chevron (kholmogorov27). Set in Onest. Brand icons adapted from Simple Icons.

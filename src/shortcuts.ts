@@ -419,7 +419,7 @@ filter.oninput = narrow
 add.onclick = () => editor()
 form.querySelector<HTMLButtonElement>('#back')!.onclick = refresh
 dialog.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || event.isComposing || root.hidden || form.hidden || group.matches(':open') || form.querySelector(':popover-open')) return
+  if (event.key !== 'Escape' || event.isComposing || root.hidden || form.hidden || (CSS.supports('selector(:open)') && group.matches(':open')) || form.querySelector(':popover-open')) return
   event.preventDefault()
   refresh()
 })
