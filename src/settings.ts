@@ -14,6 +14,41 @@ const reset = dialog.querySelector<HTMLTemplateElement>('#reset')!.content
 const fields = dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.group select, [role=switch]')
 let listed: typeof book | undefined
 
+const firefox = import.meta.env.MODE === 'extension' && location.protocol === 'moz-extension:'
+const access = {
+  origins: ['https://suggestqueries.google.com/*'],
+  ...(firefox && { data_collection: ['searchTerms'] }),
+}
+declare const chrome: {
+  permissions: {
+    request(options: typeof access): Promise<boolean>
+    contains(options: typeof access): Promise<boolean>
+    remove(options: typeof access): Promise<boolean>
+    onRemoved: { addListener(listener: () => void): void }
+  }
+}
+
+declare const browser: typeof chrome
+const permissions = import.meta.env.MODE === 'extension' ? (firefox ? browser : chrome).permissions : undefined
+
+if (permissions) {
+  // Keep suggestions and Google access in step after an import or a browser change.
+  const check = async () => {
+    if (await permissions.contains(access) === prefs.remote) return
+    if (!prefs.remote) return void permissions.remove(access)
+    save({ remote: false })
+    update()
+  }
+  permissions.onRemoved.addListener(check)
+  window.addEventListener('preferences', check)
+  check()
+}
+
+// Refresh open settings without closing an unsaved shortcut.
+function update() {
+  if (dialog.open && (shortcuts.hidden || shortcuts.querySelector('form')!.hidden)) refresh()
+}
+
 function refresh() {
   if (!shortcuts.hidden) {
     import('./shortcuts').then(module => module.refresh())
@@ -47,12 +82,18 @@ for (const field of fields) {
   button.title = 'Reset ' + field.labels![0].textContent
   field.before(button)
   button.onclick = () => {
-    save({ [name]: initial[name] })
-    refresh()
+    change(initial[name])
     field.focus()
   }
-  field.onchange = () => {
-    save({ [name]: field instanceof HTMLInputElement ? field.checked : field.value })
+  field.onchange = () => change(field instanceof HTMLInputElement ? field.checked : field.value)
+
+  // Only ask for Google access when suggestions are switched on.
+  async function change(value: typeof initial[typeof name]) {
+    if (permissions && name === 'remote') {
+      if (value) value = await permissions.request(access).catch(() => false)
+      else void permissions.remove(access)
+    }
+    save({ [name]: value })
     refresh()
   }
 }
@@ -76,7 +117,9 @@ file.onchange = async () => {
   notice.textContent = ''
   notice.classList.remove('error')
   try {
-    if (restore(await selected.text())) notice.textContent = 'Settings imported.'
+    if (!restore(await selected.text())) return
+    const blocked = permissions && prefs.remote && !await permissions.contains(access)
+    notice.textContent = 'Settings imported.' + (blocked ? ' Turn on Google suggestions again under Privacy.' : '')
   } catch (error) {
     notice.classList.add('error')
     notice.textContent = error instanceof DOMException
@@ -91,14 +134,12 @@ clear.onclick = () => {
 tabs.forEach(tab => tab.addEventListener('click', () => {
   tabs.forEach(button => button.removeAttribute('aria-current'))
   tab.setAttribute('aria-current', 'page')
-  title.textContent = tab.dataset.group ?? tab.textContent
+  title.textContent = tab.dataset.heading ?? tab.textContent
   sections.forEach(section => section.hidden = section.id !== tab.getAttribute('aria-controls'))
   article.scrollTop = 0
   refresh()
 }))
-window.addEventListener('preferences', () => {
-  if (dialog.open && (shortcuts.hidden || shortcuts.querySelector('form')!.hidden)) refresh()
-})
+window.addEventListener('preferences', update)
 document.querySelector<HTMLButtonElement>('#mode')!.onclick = () => {
   const dark = prefs.theme === 'auto' ? matchMedia('(prefers-color-scheme: dark)').matches : prefs.theme === 'dark'
   save({ theme: dark ? 'light' : 'dark' })

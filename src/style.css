@@ -1,6 +1,6 @@
 @font-face {
-  font-family: 'Bricolage Grotesque';
-  src: url('./assets/fonts/bricolage.woff2') format('woff2');
+  font-family: 'Onest';
+  src: url('./assets/fonts/onest.woff2') format('woff2');
   font-weight: 800;
   font-display: swap;
 }
@@ -13,7 +13,7 @@
   --duration: 400;
   --speed: calc(var(--duration) * 1ms);
   --panel: min(50vh,42vw);
-  --font: 'Bricolage Grotesque', sans-serif;
+  --font: 'Onest', sans-serif;
   --case: uppercase;
   --title: min(3.1vw,5.7vh);
 }
@@ -40,7 +40,7 @@ main { position: fixed; inset: 0; overflow: clip }
   fill: currentColor; opacity: .2; animation: drift 10.4s linear infinite;
 }
 @keyframes drift { to { transform: translate(-225.167px,130px) } }
-body:has(dialog[open]) #texture { animation-play-state: paused }
+.paused #texture, body:has(dialog[open]) #texture { animation-play-state: paused }
 body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
 [data-motion=off] #texture { animation: none }
 @media (prefers-reduced-motion: reduce) { #texture { animation: none } }
@@ -65,37 +65,54 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
   resize: none; outline: none; overflow-wrap: anywhere;
   text-align: center; letter-spacing: -.031em; text-transform: var(--case);
 }
-#query::placeholder { color: color-mix(in srgb, var(--text) 32%,transparent) }
+#query::placeholder { color: color-mix(in srgb, var(--text) 46%,transparent) }
 [data-state=idle] #search { opacity: 0; bottom: 50%; transform: translateY(50%) }
 [data-state=idle] #query { cursor: text; min-height: 24vmin }
 #results {
   position: absolute; top: calc(100% - .5lh + 8vh); width: 100%; max-height: 31vh; overflow: auto;
-  display: flex; justify-content: center; flex-wrap: wrap; gap: 1.5vh 1.35vw;
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 1.25vh 1.5vw;
+  container-type: inline-size; scroll-padding-block: 24px;
+}
+@supports (animation-timeline: scroll(self)) {
+  #results:has(:nth-child(5)) {
+    animation-name: edges;
+    animation-timeline: scroll(self);
+  }
+  @keyframes edges {
+    from { mask-image: linear-gradient(black calc(100% - 36px), transparent) }
+    1%, 99% { mask-image: linear-gradient(transparent, black 28px calc(100% - 28px), transparent) }
+    to { mask-image: linear-gradient(transparent, black 36px) }
+  }
 }
 #results button {
-  padding: .3em .58em; border-radius: .6em; font-size: clamp(16px,1.85vw,37px);
+  padding: .3em .58em; border-radius: .6em; font-size: clamp(16px,3cqi,37px);
   letter-spacing: -.025em; max-width: 100%; overflow-wrap: anywhere;
 }
 #results button:hover, #results [aria-selected=true] { background: var(--text); color: var(--paper) }
-#results small { opacity: .64; font-size: .68em; margin-left: .7em }
+#results small { opacity: .76; font-size: .72em; margin-left: .6em }
 #message, #copy { font: 500 15px system-ui, sans-serif }
 #message { position: absolute; bottom: calc(100% + 2vh); width: 100% }
 #copy { position: absolute; bottom: calc(100% + 6vh); transform: translateX(-50%); padding: 7px 13px; border: 1px solid; border-radius: 24px }
 main:has(> #search[inert]) ~ #tools, #search[inert] ~ #hints { visibility: hidden }
+[data-state=leaving] { --speed: calc(var(--duration) * .7ms) }
 [data-state=leaving] #texture { opacity: 0; transition: opacity var(--speed) ease-in }
 [data-state=leaving] #logo { transform: translateY(calc(var(--title) * .55 + .6vmin)) scale(1.85) }
 [data-state=leaving] #action { opacity: 0 }
-#results button[data-kind=destination] { font-size: clamp(15px,1.35vw,24px); opacity: .76 }
+#results button[data-kind=destination] { font-size: clamp(16px,1.4vw,24px); opacity: .86 }
 #results button[data-kind=destination]:hover, #results button[aria-selected=true] { opacity: 1 }
 
-#hints {
+#intro, #hints {
   position: absolute; bottom: 3.5%; width: 100%; display: flex; justify-content: center;
   gap: clamp(15px,1.6vw,24px); font: 500 clamp(11px,.84vw,12px) system-ui, sans-serif;
 }
+#intro { opacity: .6; padding: 8px; pointer-events: none }
+:root:not(.intro) #intro, .no-hints #intro { display: none }
 .no-hints #hints, main:not([data-state=active]) #hints { display: none }
 #hints button { display: flex; align-items: center; gap: .55em; padding: 6px 0; color: color-mix(in srgb,var(--text) 65%,transparent) }
-#hints button:hover { color: var(--text) }
-#hints kbd {
+#hints button:disabled { opacity: .5; cursor: default }
+#hints button:enabled:hover { color: var(--text) }
+#open span { min-width: 4em; text-align: left }
+:is(#hints, #cancel) kbd {
   display: grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 .45em;
   font: 600 .93em system-ui, sans-serif; color: color-mix(in srgb,var(--text) 80%,transparent);
   border: 1px solid color-mix(in srgb,currentColor 24%,transparent); border-radius: 4px;
@@ -104,13 +121,18 @@ main:has(> #search[inert]) ~ #tools, #search[inert] ~ #hints { visibility: hidde
 #hints kbd:has(svg) { padding: 0 }
 #hints svg { width: 1.05em; height: 1.05em }
 #hints kbd + kbd { margin-left: -.3em }
-#hints button:active kbd { translate: 0 1px; box-shadow: none }
+:is(#hints button, #cancel):active kbd { translate: 0 1px; box-shadow: none }
 @media (max-width: 460px) {
   #hints { bottom: 66px }
   :root:not(.no-hints) #results { max-height: calc(42vh - 100px) }
 }
 
-#cancel { z-index: 3; position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); padding: .6em 1.3em; border-radius: 1em; font-size: 19px; background: var(--paper); border: 3px solid }
+#cancel {
+  z-index: 3; position: absolute; left: 50%; bottom: 7%; translate: -50%; padding: 8px;
+  color: var(--label); font-size: 15px; animation: fade .35s ease-out;
+}
+#cancel kbd { color: inherit; border-color: color-mix(in srgb,currentColor 40%,transparent) }
+@keyframes fade { from { opacity: 0 } }
 
 #pins {
   background: transparent; color: var(--text); border: 0; padding: 12px;

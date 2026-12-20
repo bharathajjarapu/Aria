@@ -3,7 +3,10 @@ import { ArrowLeft, ArrowRight, CornerDownLeft, ChevronLeft, ChevronRight, Star,
 import Settings from '../settings.astro'
 import icons from '../icons.js'
 import '../style.css'
-import font from '../assets/fonts/bricolage.woff2?url'
+import font from '../assets/fonts/onest.woff2?url'
+import theme from '../../chrome/theme.js?raw'
+
+const extension = import.meta.env.MODE === 'extension'
 ---
 <!doctype html>
 <html lang="en">
@@ -14,16 +17,7 @@ import font from '../assets/fonts/bricolage.woff2?url'
     <link rel="icon" href="/favicon.svg" />
     <script src="../main.ts"></script>
     <link rel="preload" as="font" href={font} type="font/woff2" crossorigin />
-    <script is:inline>
-      try {
-        const prefs = JSON.parse(localStorage.getItem('aria'))
-        const root = document.documentElement
-        root.dataset.theme = prefs?.theme || 'dark'
-        for (const mode of ['light', 'dark']) {
-          if (/^#[a-f0-9]{6}$/i.test(prefs?.[mode])) root.style.setProperty('--' + mode, prefs[mode])
-        }
-      } catch {}
-    </script>
+    {extension ? <script is:inline src="/theme.js"></script> : <script is:inline set:html={theme}></script>}
   </head>
   <body>
     <main data-state="idle">
@@ -53,13 +47,14 @@ import font from '../assets/fonts/bricolage.woff2?url'
         <div id="message" role="status"></div>
         <button id="copy" type="button" hidden>Copy &amp; open</button>
       </form>
+      <div id="intro">{extension ? 'Click anywhere to search or see pins' : 'Type to search · Click for pins'}</div>
       <footer id="hints">
         <button id="cycle"><kbd>Tab</kbd>Switch</button>
         <button id="navigate"><kbd><ArrowLeft /></kbd><kbd><ArrowRight /></kbd>Navigate</button>
-        <button id="open" form="search"><kbd><CornerDownLeft /></kbd>Open</button>
+        <button id="open" form="search"><kbd aria-label="Enter"><CornerDownLeft /></kbd><span></span></button>
         <button id="erase"><kbd>Esc</kbd>Clear</button>
       </footer>
-      <button id="cancel" hidden>Cancel</button>
+      <button id="cancel" aria-label="Cancel" hidden><kbd>Esc</kbd></button>
     </main>
     <Settings />
     <dialog id="pins" aria-label="Pinned shortcuts" closedby="any">

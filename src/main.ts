@@ -16,6 +16,8 @@ const cancel = document.querySelector<HTMLButtonElement>('#cancel')!
 const gear = document.querySelector<HTMLButtonElement>('#gear')!
 const results = document.querySelector<HTMLElement>('#results')!
 const message = document.querySelector('#message')!
+const enter = document.querySelector<HTMLButtonElement>('#open')!
+const label = enter.querySelector('span')!
 const logo = document.querySelector('#logo')!
 const word = document.querySelector('#word')!
 let route = resolve('', book)
@@ -24,6 +26,7 @@ let timer = 0
 let reveal = 0
 let manual = false
 let sandbox: HTMLIFrameElement | undefined
+let request: AbortController | undefined
 
 function fit() {
   input.style.height = 'auto'
@@ -32,11 +35,21 @@ function fit() {
 
 if (!autosize) window.addEventListener('resize', fit)
 
+// Match the Enter hint to what Enter will do.
+function hint() {
+  const kind = selection()?.dataset.kind
+  enter.disabled = !kind && (!!route.error || !input.value.trim())
+  if (kind === 'destination' || kind === 'shortcut') label.textContent = 'Use'
+  else if (kind === 'open' || manual) label.textContent = 'Open'
+  else if (route.action === 'Ask' && (prefs.copy || !route.url)) label.textContent = copy.textContent
+  else label.textContent = route.action
+}
+
 function preview() {
   const { site, action, error } = route
-  copy.hidden = action !== 'Ask'
+  copy.hidden = action !== 'Ask' || !prefs.tips
   message.textContent = error ?? ''
-  if (action === 'Ask') {
+  if (!copy.hidden) {
     copy.textContent = navigator.clipboard ? 'Copy & open' : 'Select prompt'
     if (!route.url || prefs.copy) {
       message.textContent = navigator.clipboard
@@ -44,6 +57,7 @@ function preview() {
         : 'Press Enter to select the prompt for copying.'
     }
   }
+  hint()
   target.setAttribute('aria-label', action + ' ' + (error ? 'Shortcut' : site.name))
   paint(main, site)
   logo.replaceChildren(icon(site))
@@ -76,36 +90,57 @@ function option(label: string, text = label, hint = '', kind = 'completion') {
   return button
 }
 
-function autocomplete(text: string) {
+// Extensions can fetch JSON directly after the user grants access.
+async function autocomplete(text: string) {
   if (sync() || !prefs.remote || selected >= 0 || dialog.open || input.value.trim() !== text || form.inert) return
-  const url =
-    'https://suggestqueries.google.com/complete/search?client=chrome&callback=suggest&q=' + encodeURIComponent(text)
+  const url = 'https://suggestqueries.google.com/complete/search?client=chrome&q=' + encodeURIComponent(text)
+  if (import.meta.env.MODE === 'extension') {
+    request = new AbortController()
+    const { signal } = request
+    try {
+      const response = await fetch(url, { signal, credentials: 'omit' })
+      const data = await response.json()
+      if (response.ok && !signal.aborted) suggest(data[1])
+    } catch {
+      // Keep local results when offline or cancelled.
+    }
+    return
+  }
   // The provider's JSONP must run outside Aria's origin.
   sandbox = document.createElement('iframe')
   sandbox.hidden = true
   sandbox.sandbox.add('allow-scripts')
-  sandbox.srcdoc = `<meta name="referrer" content="no-referrer"><script>function suggest(data){parent.postMessage(data[1],"*")}</script><script src="${url}"></script>`
+  sandbox.srcdoc = `<meta name="referrer" content="no-referrer"><script>function suggest(data){parent.postMessage(data[1],"*")}</script><script src="${url}&callback=suggest"></script>`
   document.body.append(sandbox)
 }
 
-window.addEventListener('message', (event) => {
-  if (!sandbox || event.source !== sandbox.contentWindow || !Array.isArray(event.data)) return
-  sandbox.remove()
-  sandbox = undefined
-  if (selected >= 0 || dialog.open) return
+if (import.meta.env.MODE !== 'extension') {
+  window.addEventListener('message', event => {
+    if (!sandbox || event.source !== sandbox.contentWindow) return
+    sandbox.remove()
+    sandbox = undefined
+    suggest(event.data)
+  })
+}
+
+// Fill unused slots with unique, plain search suggestions.
+function suggest(items: unknown) {
+  if (!Array.isArray(items) || selected >= 0 || dialog.open) return
   const seen = new Set([input.value, ...Array.from(results.children, (item) => item.textContent)])
-  for (const text of event.data.slice(0, 6)) {
+  for (const text of items.slice(0, 6)) {
     if (typeof text !== 'string' || text.length > 120 || seen.has(text) || !resolve(text, book).plain) continue
     if (results.firstElementChild?.matches('[data-kind=destination]')) results.replaceChildren()
     if (results.childElementCount >= limit) break
     seen.add(text)
     results.append(option(text))
   }
-})
+}
 
 function stop() {
   dialog.onclose = null
   clearTimeout(timer)
+  request?.abort()
+  request = undefined
   sandbox?.remove()
   sandbox = undefined
 }
@@ -198,6 +233,7 @@ function deselect() {
   selection()?.removeAttribute('aria-selected')
   input.removeAttribute('aria-activedescendant')
   selected = -1
+  hint()
 }
 
 function edit(text: string) {
@@ -220,6 +256,7 @@ function select(direction: number) {
   row.setAttribute('aria-selected', 'true')
   row.scrollIntoView({ block: 'nearest' })
   input.setAttribute('aria-activedescendant', row.id)
+  hint()
 }
 
 async function go({ tab = false, clipboard = false } = {}) {
@@ -248,7 +285,9 @@ async function go({ tab = false, clipboard = false } = {}) {
       const start = input.value.indexOf(term)
       input.setSelectionRange(start, start + term.length)
       message.textContent = 'Copy the selection, then press Enter to open ' + site.name + '.'
+      copy.hidden = false
       copy.textContent = 'Open ' + site.name
+      hint()
       return
     }
   }
@@ -261,7 +300,7 @@ async function go({ tab = false, clipboard = false } = {}) {
     form.inert = true
     leave(() => {
       if (plain) remember(term)
-      reveal = window.setTimeout(() => (cancel.hidden = false), 650)
+      reveal = window.setTimeout(() => (cancel.hidden = false), 2000)
       location.assign(url)
     }, prefs.motion === 'fast')
   }
@@ -336,7 +375,7 @@ function show(index: number) {
     label.textContent = site.name
     paint(tile, site)
     tile.append(icon(site), label)
-    if (prefs.hotkeys && letters[id]) {
+    if (prefs.tips && prefs.hotkeys && letters[id]) {
       const key = document.createElement('kbd')
       key.textContent = letters[id]
       tile.append(key)
@@ -377,7 +416,11 @@ document.addEventListener('contextmenu', event => {
   if (pins.open) pins.close()
   else show(0)
 })
-window.addEventListener('blur', () => clearTimeout(hold))
+window.addEventListener('blur', () => {
+  clearTimeout(hold)
+  main.classList.add('paused')
+})
+window.addEventListener('focus', () => main.classList.remove('paused'))
 document.addEventListener('keyup', event => {
   if (event.key !== 'Shift') return
   clearTimeout(hold)
@@ -442,8 +485,10 @@ document.addEventListener('keydown', (event) => {
     deselect()
   } else if (key.startsWith('Arrow') && results.childElementCount) {
     if (modified || event.shiftKey) return deselect()
-    const forward = key === 'ArrowRight' && input.selectionStart === input.value.length
-    if (sideways && input.value && selected < 0 && !forward) return
+    const forward = (key === 'ArrowRight' || key === 'ArrowDown') && input.selectionStart === input.value.length
+    if (selected < 0 && input.value && !forward) {
+      if (sideways || input.clientHeight > parseFloat(getComputedStyle(input).lineHeight) + 1) return
+    }
     event.preventDefault()
     select(key === 'ArrowUp' || key === 'ArrowLeft' ? -1 : 1)
   } else if (key === 'Tab' && (input.value || selected >= 0) && !event.shiftKey && !modified) {

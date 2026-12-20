@@ -1,4 +1,5 @@
 import { address, catalog, defaults, sites, standard, type Binding } from './routes'
+import { contrast } from './brand'
 
 const limit = 50
 const version = 1
@@ -12,9 +13,11 @@ export const initial = {
   pattern: true,
   thin: true,
   uppercase: true,
+  tips: true,
   hints: true,
   hotkeys: true,
   tab: false,
+  focus: false,
   remote: false,
   remember: false,
   copy: false,
@@ -74,12 +77,7 @@ let snapshot: string | null = null
 export function background(mode: 'light' | 'dark', color: string) {
   const style = document.documentElement.style
   style.setProperty('--' + mode, color)
-  const [red, green, blue] = color.slice(1).match(/../g)!.map(pair => {
-    const channel = parseInt(pair, 16) / 255
-    return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4
-  })
-  const luminance = .2126 * red + .7152 * green + .0722 * blue
-  const text = luminance > .179 ? '#000' : '#fff'
+  const text = contrast(color) === 'dark' ? '#000' : '#fff'
   style.setProperty('--' + mode + '-text', color === initial[mode] ? '' : text)
 }
 
@@ -114,7 +112,7 @@ function apply(changes: Partial<typeof initial>) {
   root.dataset.motion = prefs.motion
   root.classList.toggle('plain', !prefs.pattern)
   root.classList.toggle('lower', !prefs.uppercase)
-  root.classList.toggle('no-hints', !prefs.hints || !prefs.hotkeys)
+  root.classList.toggle('no-hints', !prefs.tips || !prefs.hints || !prefs.hotkeys)
 }
 
 // Another tab may have disabled history or remote suggestions.

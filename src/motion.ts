@@ -54,6 +54,7 @@ export function morph(next: typeof state, resize = false) {
   if (state === next && !resize) return
   const returning = state === 'leaving'
   state = next
+  if (state === 'active') document.documentElement.classList.remove('intro')
   cancelAnimationFrame(frame)
   main.dataset.state = state
   target.disabled = state !== 'active'
@@ -87,7 +88,8 @@ export function morph(next: typeof state, resize = false) {
 
   const start = points
   const panel = !surface.hidden
-  const time = performance.now()
+  let last = performance.now()
+  let elapsed = 0
 
   function blend(from: number[], to: number[], progress: number) {
     return from.map((value, index) => value + (to[index] - value) * progress)
@@ -101,13 +103,16 @@ export function morph(next: typeof state, resize = false) {
   }
 
   function paint(now: number) {
-    const elapsed = Math.max(0, now - time) / duration
+    // Finish the chevron flight faster when Enter is already queued.
+    const speed = finish && state === 'active' ? 2 : 1
+    elapsed += Math.max(0, now - last) * speed / duration
+    last = now
     if (state === 'leaving') {
       const source = panel ? start : flat
-      const progress = Math.min(1, elapsed)
+      const progress = Math.min(1, elapsed / .7)
       const travel = progress ** 3 * (10 - 15 * progress + 6 * progress ** 2)
       // Start expanding as the tip crosses the right edge.
-      const expand = Math.min(1, Math.max(0, (elapsed - .45) / 1.05))
+      const expand = Math.min(1, Math.max(0, (elapsed - .3) / .75))
       draw(blend(blend(source, forward, travel), cover, expand ** 2), true)
       if (expand === 1) return complete()
     } else if (returning && state === 'active') {
@@ -135,7 +140,7 @@ export function morph(next: typeof state, resize = false) {
     }
     frame = requestAnimationFrame(paint)
   }
-  paint(time)
+  paint(last)
 }
 
 window.addEventListener('resize', () => {

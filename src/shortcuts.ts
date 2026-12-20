@@ -43,9 +43,9 @@ function field(name: string) {
 }
 
 function type(site: Entry) {
-  if (site.ai) return 'AI assistants'
-  if (site.engine) return 'Search engines'
-  return site.search ? 'Searchable sites' : 'Apps'
+  if (site.ai) return 'ai'
+  if (site.engine) return 'engine'
+  return site.search ? 'site' : 'app'
 }
 
 function describe(item: HTMLElement, site: Entry) {
@@ -160,7 +160,7 @@ export function refresh() {
     list.scrollTop = 0
   }
   form.hidden = true
-  order.hidden = current !== 'Tab order'
+  order.hidden = current !== 'order'
   library.hidden = !order.hidden
   if (!order.hidden) return arrange()
   restore.replaceChildren(new Option('Restore…', ''))
@@ -295,8 +295,8 @@ function draw(target?: EventTarget | null) {
   paint(preview, site)
   if (target === color) return
 
-  const app = group.value === 'Apps'
-  const bot = group.value === 'AI assistants'
+  const app = group.value === 'app'
+  const bot = group.value === 'ai'
   search.disabled = app || !!builtin
   search.parentElement!.hidden = app
   preview.classList.toggle('open', app)
@@ -343,7 +343,7 @@ form.onsubmit = event => {
     return
   }
   change({ ...options(), name: title.value.trim() || home.hostname, home: home.href, search: prefix?.href,
-    engine: group.value === 'Search engines', ai: group.value === 'AI assistants' })
+    engine: group.value === 'engine', ai: group.value === 'ai' })
 }
 function lastEngine() {
   if (!editing?.engine || prefs.disabled.includes(editing.id)) return false

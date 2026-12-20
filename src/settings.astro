@@ -30,16 +30,16 @@ import icons from "./icons.js";
 import Picker from "./picker.astro";
 
 const groups = [
-    ["AI", Sparkles, "AI assistants", "AI assistant"],
-    ["Apps", LayoutGrid, "Apps", "App · Open only"],
-    ["Sites", Globe, "Searchable sites", "Searchable site"],
-    ["Search", Search, "Search engines", "Search engine"],
+    ["AI", Sparkles, "ai", "AI assistants", "AI assistant"],
+    ["Apps", LayoutGrid, "app", "Apps", "App · Open only"],
+    ["Sites", Globe, "site", "Searchable sites", "Searchable site"],
+    ["Search", Search, "engine", "Search engines", "Search engine"],
 ] as const;
 const tabs = [
     ["General", SlidersHorizontal],
     ["Appearance", Sun],
     ...groups,
-    ["Tab order", ListOrdered, "Tab order"],
+    ["Tab order", ListOrdered, "order"],
     ["Privacy", Shield],
     ["Keyboard", Keyboard],
     ["About", Info],
@@ -79,11 +79,12 @@ const bindings = [
             Settings
         </strong>
         <nav aria-label="Settings">
-            {tabs.map(([name, Icon, group], index) => (
+            {tabs.map(([name, Icon, group, heading], index) => (
                 <button
                     aria-current={index === 0 ? "page" : undefined}
                     aria-controls={group ? "shortcuts" : name.toLowerCase()}
                     data-group={group}
+                    data-heading={heading}
                 >
                     <Icon size={16} stroke-width={1.8} />
                     {name}
@@ -122,6 +123,12 @@ const bindings = [
                     <label for="tab">Open in new tab</label>
                     <input id="tab" type="checkbox" role="switch" name="tab" />
                 </div>
+                {import.meta.env.MODE === "extension" && (
+                    <div>
+                        <label for="focus">New tabs Focus</label>
+                        <input id="focus" type="checkbox" role="switch" name="focus" />
+                    </div>
+                )}
                 <div>
                     <label for="prompts">Copy prompts</label>
                     <input
@@ -130,6 +137,10 @@ const bindings = [
                         role="switch"
                         name="copy"
                     />
+                </div>
+                <div>
+                    <label for="tips">Show Tips</label>
+                    <input id="tips" type="checkbox" role="switch" name="tips" />
                 </div>
                 <div>
                     <span>Backups</span>
@@ -344,7 +355,7 @@ const bindings = [
                         <label>
                             Type
                             <select name="group">
-                                {groups.map(([, , group, label]) => (
+                                {groups.map(([, , group, , label]) => (
                                     <option value={group}>{label}</option>
                                 ))}
                             </select>
@@ -595,8 +606,8 @@ const bindings = [
         --muted: light-dark(#666971, #acaeb7);
         --soft: light-dark(#171a220e, #ffffff10);
         --background: light-dark(#fff, #222327);
-        width: min(800px, 94vw);
-        height: min(560px, 90vh);
+        width: min(840px, 94vw);
+        height: min(600px, 90vh);
         background: var(--background);
         color: var(--ink);
         padding: 0;
@@ -741,9 +752,11 @@ const bindings = [
     .keys > div {
         min-height: 46px;
     }
+    #settings:has(#tips:not(:checked)) .keys > div:has(#showHints),
     .keys:has(#hotkeys:not(:checked)) > div:not(:first-child) {
         display: none;
     }
+    #general .group > div,
     #appearance .group > div {
         min-height: 56px;
     }
@@ -1022,6 +1035,11 @@ const bindings = [
     #sequence [draggable="true"] {
         cursor: grab;
     }
+    @media (hover: hover) {
+        #sequence .edit:not(:hover, :focus-within) button {
+            opacity: .45;
+        }
+    }
     #sequence [draggable="true"]:hover {
         background: var(--soft);
     }
@@ -1156,13 +1174,33 @@ const bindings = [
     #preview.open b {
         display: none;
     }
-    #custom label,
     .options > div {
         height: 46px;
         justify-content: space-between;
     }
-    #custom :is(input, select) {
-        width: 70%;
+    #custom:not([hidden]),
+    #custom:not([hidden]) ~ .options {
+        display: grid;
+    }
+    #custom:not([hidden]) {
+        row-gap: 10px;
+        margin-bottom: 10px;
+    }
+    @media (min-width: 760px) {
+        #custom:not([hidden]),
+        #custom:not([hidden]) ~ .options {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            column-gap: 22px;
+        }
+        #custom label:has(+ [hidden]) {
+            grid-column: span 2;
+        }
+        #custom:not([hidden]) ~ .options > div:nth-child(2) {
+            border: 0;
+        }
+    }
+    #add:has(#custom:not([hidden])) #preview {
+        height: 72px;
     }
     .triggers {
         display: grid;
@@ -1170,11 +1208,11 @@ const bindings = [
         gap: 12px;
         margin-bottom: 10px;
     }
-    .triggers label {
+    #custom label:not([hidden]), .triggers label {
         display: block;
         font-weight: 550;
     }
-    .triggers input[name="key"],
+    #custom :is(input, select), .triggers input[name="key"],
     #aliases {
         margin-top: 5px;
         width: 100%;
