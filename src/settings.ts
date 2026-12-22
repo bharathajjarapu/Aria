@@ -67,7 +67,8 @@ function refresh() {
         if (field.disabled) field.add(new Option('None enabled', ''))
         else field.append(...choices.map(site => new Option(site.name, site.id)))
       }
-      field.value = String(prefs[name])
+      field.value = name === 'engine' ? book.engine.id
+        : name === 'assistant' ? book.assistant?.id ?? '' : String(prefs[name])
     }
     const reset = field.parentElement!.querySelector<HTMLButtonElement>('.reset')!
     reset.hidden = prefs[name] === initial[name] ||
@@ -130,6 +131,7 @@ file.onchange = async () => {
 clear.onclick = () => {
   save({ history: [] })
   refresh()
+  dialog.querySelector<HTMLInputElement>('#remember')!.focus()
 }
 tabs.forEach(tab => tab.addEventListener('click', () => {
   tabs.forEach(button => button.removeAttribute('aria-current'))

@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
   "minimum_chrome_version": "134",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnczUInOs6n3Wyw1eKB7TQSi+RhPRv7vvJLlz/69LsyIE4ZXZha8npc37akAfRhtTtVL0+EBlXSqTSN1lX+qQ+6x+Qx+0Hd3iDsgrHbDJVPuwkD1GEN14CSvNbc1e6mqs2K7O25zHhl6QwTRt+3c3sNtuowQCZxU7TXi0UY/MGr1WBJulfDs+piu4QL0kICJjWmasZY92R1icMl8xcxMnKRWo5mtRx7B2JGGI8oiVYokAC1NJ/nlnkfOMHRzBTGJfTO/t/7oH64d1ac+9veZeeHts6eYZSFNYtBLoc0MMqiDEGVMZ8+LYsysZoYBS3bhiw5DptI8i8wCGwrmurF7NFQIDAQAB",
   "name": "Aria",
   "version": "1.0.0",
   "description": "Search the web, open pinned sites and ask AI from your new tab.",

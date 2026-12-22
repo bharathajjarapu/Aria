@@ -2,7 +2,31 @@ import type { Site } from './routes'
 
 const icons = document.querySelector<HTMLTemplateElement>('#icons')!.content
 
+// Count visible characters so joined emoji stay intact.
+export function letters(text: string) {
+  return Array.from(new Intl.Segmenter().segment(text.slice(0, 64).trim()), part => part.segment).slice(0, 2).join('').trimEnd()
+}
+
+// Check the SVG root and UTF-8 size for both uploads and backups.
+export function isSvg(text: string) {
+  if (!text.startsWith('<') || text.length > 1024 || new TextEncoder().encode(text).length > 1024) return false
+  return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement instanceof SVGSVGElement
+}
+
 export function icon(site: Site) {
+  if (site.icon?.startsWith('text:')) {
+    const label = document.createElement('span')
+    label.className = 'monogram'
+    label.textContent = site.icon.slice(5)
+    return label
+  }
+  // Render uploads as images, never as inline markup. Older icons are PNGs.
+  if (site.icon?.startsWith('<') || site.icon?.startsWith('data:image/png;base64,')) {
+    const image = new Image()
+    image.alt = ''
+    image.src = site.icon.startsWith('<') ? 'data:image/svg+xml,' + encodeURIComponent(site.icon) : site.icon
+    return image
+  }
   const mark = site.icon && icons.getElementById(site.icon)?.firstElementChild
   return mark ? mark.cloneNode(true) : [...site.name][0].toUpperCase()
 }

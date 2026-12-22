@@ -1,5 +1,5 @@
 ---
-import { ArrowLeft, ArrowRight, CornerDownLeft, ChevronLeft, ChevronRight, Star, Zap, Heart } from '@lucide/astro'
+import { ArrowLeft, ArrowRight, CornerDownLeft } from '@lucide/astro'
 import Settings from '../settings.astro'
 import icons from '../icons.js'
 import '../style.css'
@@ -7,6 +7,8 @@ import font from '../assets/fonts/onest.woff2?url'
 import theme from '../../chrome/theme.js?raw'
 
 const extension = import.meta.env.MODE === 'extension'
+const description = 'Search the web, open pinned sites and ask AI from a customizable homepage.'
+const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
 ---
 <!doctype html>
 <html lang="en">
@@ -14,6 +16,19 @@ const extension = import.meta.env.MODE === 'extension'
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Aria</title>
+    {!extension && <>
+      <meta name="description" content={description} />
+      <meta property="og:type" content="website" />
+      <meta property="og:title" content="Aria" />
+      <meta property="og:description" content={description} />
+      {Astro.site && <meta property="og:url" content={Astro.site.href} />}
+      <meta property="og:image" content={image} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content="Aria in dark mode with Google Search and pinned shortcuts for YouTube, WhatsApp, Gmail and ChatGPT." />
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:image" content={image} />
+    </>}
     <link rel="icon" href="/favicon.svg" />
     <script src="../main.ts"></script>
     <link rel="preload" as="font" href={font} type="font/woff2" crossorigin />
@@ -42,10 +57,12 @@ const extension = import.meta.env.MODE === 'extension'
         </button>
       </div>
       <form id="search" role="search" autocomplete="off">
-        <textarea id="query" rows="1" placeholder="Search" aria-label="Search, open a website or ask AI" aria-autocomplete="list" aria-controls="results" aria-haspopup="listbox" autofocus spellcheck="false" maxlength="4096"></textarea>
+        <textarea id="query" dir="auto" rows="1" placeholder="Search" aria-label="Search, open a website or ask AI" aria-autocomplete="list" aria-controls="results" aria-haspopup="listbox" autofocus spellcheck="false" maxlength="4096"></textarea>
         <div id="results" role="listbox" aria-label="Suggestions"></div>
-        <div id="message" role="status"></div>
-        <button id="copy" type="button" hidden>Copy &amp; open</button>
+        <div id="notes">
+          <button id="copy" type="button" hidden>Copy &amp; open</button>
+          <div id="message" role="status"></div>
+        </div>
       </form>
       <div id="intro">{extension ? 'Click anywhere to search or see pins' : 'Type to search · Click for pins'}</div>
       <footer id="hints">
@@ -57,19 +74,10 @@ const extension = import.meta.env.MODE === 'extension'
       <button id="cancel" aria-label="Cancel" hidden><kbd>Esc</kbd></button>
     </main>
     <Settings />
-    <dialog id="pins" aria-label="Pinned shortcuts" closedby="any">
-      <div id="grid" tabindex="-1" autofocus></div>
-      <footer>
-        <button aria-label="Previous page"><ChevronLeft /></button>
-        <span aria-live="polite"></span>
-        <button aria-label="Next page"><ChevronRight /></button>
-      </footer>
-    </dialog>
     <template id="icons">
       {Object.entries(icons).map(([key, path]) => (
         <span id={key}><svg viewBox="-24 -24 288 288" fill="currentColor" aria-hidden="true"><path d={path} /></svg></span>
       ))}
-      <span id="star"><Star /></span><span id="bolt"><Zap /></span><span id="heart"><Heart /></span>
     </template>
   </body>
 </html>

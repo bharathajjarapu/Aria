@@ -42,7 +42,7 @@ async function setup(test: TestContext, origin = 'https://aria.test') {
 }
 
 test('flight, flattening, spring, cancellation, resize and reduced motion', async test => {
-  const { page, fill, press, links, saved } = await setup(test)
+  const { page, fill, press, saved } = await setup(test)
   const tip = () => page.locator('#edge').evaluate(edge => (edge as SVGPathElement).getBBox().width)
   const run = (time: number) => page.clock.runFor(time)
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
@@ -57,28 +57,27 @@ test('flight, flattening, spring, cancellation, resize and reduced motion', asyn
   assert.ok(await tip() > 450)
   await run(832)
   assert.equal(await tip(), 420)
+  const search = page.waitForRequest('https://www.google.com/**')
   await press('Enter')
+  await search
   await run(304)
   assert.ok(await tip() > 2800)
   await page.setViewportSize({ width: 1280, height: 720 })
   await press('Escape')
   await run(900)
-  assert.deepEqual(links, [])
   assert.equal((await saved()).history?.length ?? 0, 0)
   await press('Escape')
   await run(816)
   assert.equal(await tip(), 72)
   await fill('yt jazz')
+  const request = page.waitForRequest('https://www.youtube.com/**')
   await press('Enter')
+  assert.equal((await request).url(), 'https://www.youtube.com/results?search_query=jazz')
   assert.ok(await page.isHidden('#erase'))
   assert.ok(await page.isHidden('#gear'))
-  await run(592)
-  assert.deepEqual(links, [])
-  const request = page.waitForRequest('https://www.youtube.com/**')
-  await run(64)
-  assert.equal((await request).url(), 'https://www.youtube.com/results?search_query=jazz')
+  await run(480)
   assert.ok(await page.locator('#edge').evaluate(edge => (edge as SVGPathElement).getBBox().y < -3))
-  await run(1900)
+  await run(1450)
   assert.ok(await page.isHidden('#cancel'))
   await run(100)
   assert.equal(await page.innerText('#cancel'), 'Esc')
@@ -281,7 +280,7 @@ test('disabling keeps pins and aliases, deleting frees them and restores built-i
   assert.equal(await page.textContent('#action'), 'Choose')
   await click('Settings')
   await click('Sites')
-  await click('Edit YouTube')
+  await click('Edit YouTube, disabled')
   await click('Enable')
   await press('Escape')
   await press('Escape')
@@ -302,6 +301,30 @@ test('disabling keeps pins and aliases, deleting frees them and restores built-i
   assert.ok(!(await page.innerText('#aliases')).includes('so'))
 })
 
+test('temporary defaults and unchanged shortcuts preserve preferences', async test => {
+  const { page, click, saved } = await setup(test)
+  await click('Settings')
+  await click('Sites')
+  await click('Edit YouTube')
+  await click('Save')
+  assert.equal((await saved()).bindings?.yt, undefined)
+  for (const [tab, name, field, fallback, original] of [
+    ['Search', 'Google', '#engine', 'ddg', 'g'],
+    ['AI', 'ChatGPT', '#assistant', 'claude', 'gpt'],
+  ]) {
+    await click(tab)
+    await click('Edit ' + name)
+    await click('Disable')
+    await click('General')
+    assert.equal(await page.inputValue(field), fallback)
+    await click(tab)
+    await click('Edit ' + name + ', disabled')
+    await click('Enable')
+    await click('General')
+    assert.equal(await page.inputValue(field), original)
+  }
+})
+
 test('the last engine is protected and AI can be turned off entirely', async test => {
   const { page, click, saved } = await setup(test)
   await page.evaluate(() => {
@@ -320,7 +343,8 @@ test('the last engine is protected and AI can be turned off entirely', async tes
   await click('Disable')
   await click('General')
   assert.ok(await page.isDisabled('#assistant'))
-  assert.equal((await saved()).assistant, '')
+  assert.equal(await page.inputValue('#assistant'), '')
+  assert.equal((await saved()).assistant, 'gpt')
 })
 
 test('Tab order supports drag, keyboard, exclusion, re-adding and reset', async test => {
@@ -508,6 +532,9 @@ test('import rejects invalid backups, respects cancellation and defaults missing
     buffer: Buffer.from(JSON.stringify({ app: 'aria', version, settings })),
   })
   for (const invalid of [
+    { bindings: { yt: { key: 'yt', icon: 'https://example.org/icon.png' } } },
+    { bindings: { yt: { key: 'yt', icon: 'text:ABC' } } },
+    { bindings: { yt: { key: 'yt', icon: '<svg xmlns="http://www.w3.org/2000/svg">' + 'π'.repeat(512) + '</svg>' } } },
     { theme: 'blue' }, { pins: [2] }, { bindings: { yt: { key: 'video', aliases: ['!'] } } },
     { custom: [{ key: 'bad', home: 'javascript:alert(1)' }] },
     { custom: [{ key: 'yt', home: 'https://example.org' }] },
@@ -527,6 +554,20 @@ test('import rejects invalid backups, respects cancellation and defaults missing
   await upload({ theme: 'dark', removed: true, history: ['foreign'] })
   await page.getByText('Settings imported.').waitFor()
   assert.deepEqual(await saved(), { ...before, tab: false, theme: 'dark' })
+})
+
+test('a URL with credentials stays out of searches, suggestions and history', async test => {
+  const { page, press, fill, links, queries, saved } = await setup(test)
+  await page.evaluate(() => { localStorage.aria = JSON.stringify({ remember: true, remote: true }) })
+  await page.reload()
+  await fill('https://demo:password@example.org/')
+  assert.match(await page.innerText('#message'), /username and password/)
+  assert.equal(await page.locator('#results button').count(), 0)
+  await press('Enter')
+  await page.waitForTimeout(300)
+  assert.deepEqual(queries, [])
+  assert.deepEqual(links, [])
+  assert.equal((await saved()).history?.length ?? 0, 0)
 })
 
 test('search history is opt-in and suggestions share four slots', async test => {
@@ -608,6 +649,7 @@ test('clicking the empty page shows only pins, even when none are pinned', async
   const { width, height } = page.viewportSize()!
   assert.ok(mode && gear && mode.x === gear.x && mode.x > width * .9)
   assert.ok(mode.y < height * .1 && gear.y > height * .9)
+  assert.ok(await page.evaluate(() => document.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))))
   await page.mouse.click(gear.x + gear.width / 2, height / 2)
   assert.equal(await page.textContent('#target'), 'Search')
   assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search Google')
@@ -634,9 +676,8 @@ test('new and unchanged default pins fit in a single row', async test => {
     localStorage.aria = JSON.stringify({ pins })
   })
   await page.reload()
-  await page.mouse.click(720, 420, { button: 'right' })
-  assert.deepEqual(await page.locator('#grid span').allTextContents(), ['YouTube', 'WhatsApp', 'Gmail', 'ChatGPT'])
-  assert.equal(await page.isVisible('#pins footer'), false)
+  await page.mouse.click(720, 420)
+  assert.deepEqual(await page.locator('#results small').allTextContents(), ['!yt', '!wa', '!gm', '!gpt'])
 })
 
 test('side arrows navigate pins and leave typed text editable', async test => {
@@ -659,6 +700,35 @@ test('side arrows navigate pins and leave typed text editable', async test => {
   await page.keyboard.type('a')
   assert.equal(await page.inputValue('#query'), 'musiac')
   assert.equal(await selected.count(), 0)
+})
+
+test('Tab searches a full provider name first and keeps it through the cycle', async test => {
+  const { page, press, fill } = await setup(test)
+  const phrase = 'Claude usage limits check how'
+  await fill(phrase)
+  assert.equal(await page.getAttribute('#target', 'aria-label'), 'Ask Claude')
+  assert.equal(await page.textContent('#results small'), '!g')
+  for (const key of ['g', 'yt', 'gpt', 'cd', 'gem']) {
+    await press('Tab')
+    assert.equal(await page.inputValue('#query'), key + ' ' + phrase)
+  }
+  await fill('gd cat')
+  await press('Tab')
+  assert.equal(await page.inputValue('#query'), 'x cat')
+  await page.keyboard.type('s')
+  await press('Tab')
+  assert.equal(await page.inputValue('#query'), 'tr cats')
+  await fill('!claude draft')
+  await press('Tab')
+  assert.equal(await page.inputValue('#query'), 'gem draft')
+  await page.evaluate(() => { localStorage.aria = JSON.stringify({ engine: 'ddg', order: ['yt', 'claude'] }) })
+  await page.reload()
+  await fill(phrase)
+  await press('Tab')
+  assert.equal(await page.inputValue('#query'), 'ddg ' + phrase)
+  const request = page.waitForRequest('https://duckduckgo.com/**')
+  await press('Enter')
+  assert.equal(new URL((await request).url()).searchParams.get('q'), phrase)
 })
 
 test('destinations use the latest prompt and preserve punctuation', async test => {
@@ -751,40 +821,6 @@ test('prompts wrap upward, scroll after three lines and submit in full', async t
   assert.equal(new URL((await request).url()).searchParams.get('search_query'), prompt.repeat(8))
 })
 
-test('page through pins and launch with Shift', async test => {
-  const { page, click, press } = await setup(test)
-  await page.evaluate(() => {
-    localStorage.aria = JSON.stringify({ pins: ['yt', 'wa', 'gm', 'gpt', 'gh', 'tg', 'r', 'tr', 'sp', 'dc', 'tw', 'nf', 'x'] })
-  })
-  await page.reload()
-  await page.mouse.click(720, 420, { button: 'right' })
-  await click('Next page')
-  assert.equal(await page.textContent('#pins footer span'), '2 / 2')
-  const tile = page.locator('#grid button:focus span')
-  await press('ArrowRight')
-  assert.equal(await tile.textContent(), 'X')
-  await press('ArrowLeft')
-  assert.equal(await tile.textContent(), 'Netflix')
-  await press('ArrowRight')
-  assert.equal(await tile.textContent(), 'X')
-  await press('PageUp')
-  assert.equal(await page.textContent('#pins footer span'), '1 / 2')
-  await press('Escape')
-  await page.keyboard.down('Shift')
-  await page.waitForSelector('#pins[open]')
-  await press('ArrowRight')
-  assert.equal(await tile.textContent(), 'YouTube')
-  await press('ArrowRight')
-  assert.equal(await tile.textContent(), 'WhatsApp')
-  await press('w')
-  await page.keyboard.up('Shift')
-  assert.equal(await page.getAttribute('#target', 'aria-label'), 'Open WhatsApp')
-  await press('Escape')
-  await press('Escape')
-  await press('Shift+y')
-  assert.equal((await page.inputValue('#query')).toLowerCase(), 'y')
-})
-
 test('turning off tips keeps shortcuts and clipboard recovery available', async test => {
   const { page, click, fill, press, saved } = await setup(test)
   await click('Settings')
@@ -812,6 +848,21 @@ test('turning off tips keeps shortcuts and clipboard recovery available', async 
   await press('Escape')
   await page.locator('#copy').waitFor()
   assert.ok(await page.isVisible('#hints'))
+})
+
+test('settings and prompt notes fit on phones', async test => {
+  const { page, click, fill } = await setup(test)
+  await page.setViewportSize({ width: 375, height: 667 })
+  await fill('gem explain how DNS resolution works in detail please')
+  const [copy, note] = await Promise.all(['#copy', '#message'].map(id => page.locator(id).boundingBox()))
+  assert.ok(copy!.height < 40 && copy!.y + copy!.height <= note!.y)
+  await click('Settings')
+  for (const tab of ['General', 'Appearance', 'Sites', 'Privacy']) {
+    await click(tab)
+    assert.ok(await page.locator('#settings article').evaluate(node => node.scrollWidth <= node.clientWidth), tab)
+    const close = (await page.getByRole('button', { name: 'Close settings' }).boundingBox())!
+    assert.ok(close.x + close.width <= 375, tab)
+  }
 })
 
 test('secure pages copy only the prompt', async test => {
@@ -872,6 +923,58 @@ test('chevron opens bookmarks directly, bangs complete the key for a query', asy
   assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search YouTube')
 })
 
+test('icons accept only SVG up to 1 KB and can be reset after reload', async test => {
+  const { page, click, fill, saved } = await setup(test)
+  await click('Settings')
+  page.once('dialog', dialog => dialog.accept())
+  const settings = { bindings: { yt: { key: 'yt', icon: 'star' } } }
+  await page.setInputFiles('#file', { name: 'legacy.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ app: 'aria', version: 1, settings })) })
+  await page.getByText('Settings imported.').waitFor()
+  await click('Sites')
+  await click('Edit YouTube')
+  assert.equal(await page.inputValue('#mark'), '★')
+  await page.fill('#mark', 'a b')
+  assert.equal(await page.inputValue('#mark'), 'a')
+  await page.locator('#mark').evaluate((input: HTMLInputElement) => {
+    input.value = '字'
+    input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }))
+    input.dispatchEvent(new CompositionEvent('compositionend'))
+  })
+  await click('Save')
+  assert.equal((await saved()).bindings.yt.icon, 'text:字')
+  await click('Edit YouTube')
+  await page.fill('#mark', '👩🏽‍💻π3')
+  assert.equal(await page.inputValue('#mark'), '👩🏽‍💻π')
+  const svg = (await readFile('public/favicon.svg', 'utf8')).trim()
+  const upload = (text: string) => page.setInputFiles('#image', {
+    name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(text),
+  })
+  await page.setInputFiles('#image', 'chrome/16.png')
+  assert.match(await page.innerText('#add [role=status]'), /1 KB/)
+  await upload('<svg>broken')
+  assert.match(await page.innerText('#add [role=status]'), /valid SVG/)
+  await upload(svg.padEnd(1025))
+  assert.match(await page.innerText('#add [role=status]'), /1 KB/)
+  assert.equal(await page.inputValue('#mark'), '👩🏽‍💻π')
+  await upload(svg.padEnd(1024))
+  await page.locator('#preview img').waitFor()
+  await click('Save')
+  const icon = (await saved()).bindings.yt.icon
+  assert.equal(icon, svg)
+  await page.reload()
+  await fill('yt test')
+  const logo = page.locator('#logo img')
+  await logo.evaluate((image: HTMLImageElement) => image.decode())
+  assert.equal(await logo.getAttribute('src'), 'data:image/svg+xml,' + encodeURIComponent(svg))
+  await click('Settings')
+  await click('Sites')
+  await click('Edit YouTube')
+  await click('Default')
+  await click('Save')
+  assert.equal((await saved()).bindings.yt.icon, undefined)
+})
+
 test('aliases and appearance apply to the active wave, pins and future visits', async test => {
   const { page, fill, press, click } = await setup(test)
   await page.evaluate(() => { localStorage.aria = JSON.stringify({ bindings: { yt: 'video' } }) })
@@ -888,7 +991,8 @@ test('aliases and appearance apply to the active wave, pins and future visits', 
   await page.keyboard.type('vid tube,')
   assert.ok(await page.locator('#alias').evaluate(field => field === document.activeElement))
   await click('Remove y')
-  await page.check('[name=icon][value=star]')
+  await page.fill('#mark', 'T3extra')
+  assert.equal(await page.inputValue('#mark'), 'T3')
   await click('Shortcut background')
   await click('#77b7ff')
   await click('Done')
@@ -897,10 +1001,12 @@ test('aliases and appearance apply to the active wave, pins and future visits', 
   await click('Save')
   const choices = () => page.locator('.choices input:checked').evaluateAll(inputs => inputs.map(input => (input as HTMLInputElement).value))
   await click('Edit GitHub')
-  assert.deepEqual(await choices(), ['', '', ''])
+  assert.equal(await page.inputValue('#mark'), '')
+  assert.deepEqual(await choices(), ['', ''])
   await click('Cancel')
   await click('Edit YouTube')
-  assert.deepEqual(await choices(), ['star', 'light', 'off'])
+  assert.equal(await page.inputValue('#mark'), 'T3')
+  assert.deepEqual(await choices(), ['light', 'off'])
   await click('Shortcut background')
   const hex = page.getByLabel('Shortcut hex color')
   assert.equal(await hex.inputValue(), '#77b7ff')
@@ -912,7 +1018,8 @@ test('aliases and appearance apply to the active wave, pins and future visits', 
   assert.equal(await page.isVisible('#shortcut-picker'), false)
   await click('Cancel')
   await press('Escape')
-  await page.waitForSelector('#logo .lucide-star', { state: 'attached' })
+  await page.locator('#logo .monogram').waitFor({ state: 'attached' })
+  assert.equal(await page.textContent('#logo'), 'T3')
   assert.equal(await page.locator('#surface').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(119, 183, 255)')
   assert.equal(await page.locator('#surface').evaluate(element => getComputedStyle(element).color), 'rgb(255, 255, 255)')
   assert.equal(await page.isVisible('#texture'), false)
@@ -920,13 +1027,13 @@ test('aliases and appearance apply to the active wave, pins and future visits', 
   for (const query of ['vid jazz', 'jazz !tube', '!video jazz']) {
     await fill(query)
     assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search YouTube')
-    assert.equal(await page.locator('#logo .lucide-star').count(), 1)
+    assert.equal(await page.textContent('#logo'), 'T3')
   }
   await fill('y jazz')
   assert.equal(await page.textContent('#word'), 'GOOGLE')
   await press('Escape')
-  await page.mouse.click(720, 420, { button: 'right' })
-  await page.waitForSelector('#grid .lucide-star')
+  await page.mouse.click(720, 420)
+  assert.ok(await page.getByRole('option', { name: /YouTube.*!video/ }).isVisible())
 })
 
 test('open-only apps have aliases but never forward extra text', async test => {

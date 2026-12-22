@@ -33,3 +33,4 @@ jobs:
       - run: pnpm test:browser
       - run: pnpm test:extension
       - run: pnpm firefox
+      - run: npx --yes web-ext@10.10.0 lint --source-dir firefox

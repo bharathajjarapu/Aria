@@ -22,7 +22,7 @@ if (firefox) {
     strict_min_version: '140.0',
     data_collection_permissions: { required: ['none'], optional: ['searchTerms'] },
   }
-  const { minimum_chrome_version, ...base } = manifest
+  const { minimum_chrome_version, key, ...base } = manifest
   const addon = { ...base, browser_specific_settings: { gecko } }
   await writeFile(folder + 'manifest.json', JSON.stringify(addon, null, 2) + '\n')
 }

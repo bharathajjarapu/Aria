@@ -35,9 +35,10 @@ main { position: fixed; inset: 0; overflow: clip }
 #outline { stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round }
 #surface { z-index: 1; clip-path: url(#mask); background: var(--brand,var(--neutral)); color: var(--label) }
 .plain { --texture: none }
+/* Step the drift at 30fps so the compositor redraws half as often */
 #texture {
   display: var(--texture, block); position: absolute; top: -130px; width: calc(100% + 226px); height: calc(100% + 130px);
-  fill: currentColor; opacity: .2; animation: drift 10.4s linear infinite;
+  fill: currentColor; opacity: .2; animation: drift 10.4s steps(312) infinite;
 }
 @keyframes drift { to { transform: translate(-225.167px,130px) } }
 .paused #texture, body:has(dialog[open]) #texture { animation-play-state: paused }
@@ -54,7 +55,9 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
   display: grid; place-items: center; width: 12vmin; height: 12vmin;
   font-size: 12vmin; line-height: 1; transition: transform var(--speed) ease-in-out;
 }
-#logo svg { width: 100%; height: 100% }
+#logo :is(svg, img) { width: 100%; height: 100% }
+#logo .monogram { font-size: .55em }
+.monogram { text-transform: none; white-space: nowrap }
 #action { transition: opacity calc(var(--speed) * .45) }
 #search {
   position: absolute; left: calc(var(--panel) + 5vw); right: 5vw; bottom: calc(50% - .5lh);
@@ -65,7 +68,7 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
   resize: none; outline: none; overflow-wrap: anywhere;
   text-align: center; letter-spacing: -.031em; text-transform: var(--case);
 }
-#query::placeholder { color: color-mix(in srgb, var(--text) 46%,transparent) }
+#query::placeholder { color: color-mix(in srgb, var(--text) 52%,transparent) }
 [data-state=idle] #search { opacity: 0; bottom: 50%; transform: translateY(50%) }
 [data-state=idle] #query { cursor: text; min-height: 24vmin }
 #results {
@@ -91,8 +94,8 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
 #results button:hover, #results [aria-selected=true] { background: var(--text); color: var(--paper) }
 #results small { opacity: .76; font-size: .72em; margin-left: .6em }
 #message, #copy { font: 500 15px system-ui, sans-serif }
-#message { position: absolute; bottom: calc(100% + 2vh); width: 100% }
-#copy { position: absolute; bottom: calc(100% + 6vh); transform: translateX(-50%); padding: 7px 13px; border: 1px solid; border-radius: 24px }
+#notes { position: absolute; bottom: calc(100% + 2vh); width: 100%; display: grid; justify-items: center; gap: 2vh }
+#copy { padding: 7px 13px; border: 1px solid; border-radius: 24px; white-space: nowrap }
 main:has(> #search[inert]) ~ #tools, #search[inert] ~ #hints { visibility: hidden }
 [data-state=leaving] { --speed: calc(var(--duration) * .7ms) }
 [data-state=leaving] #texture { opacity: 0; transition: opacity var(--speed) ease-in }
@@ -105,10 +108,10 @@ main:has(> #search[inert]) ~ #tools, #search[inert] ~ #hints { visibility: hidde
   position: absolute; bottom: 3.5%; width: 100%; display: flex; justify-content: center;
   gap: clamp(15px,1.6vw,24px); font: 500 clamp(11px,.84vw,12px) system-ui, sans-serif;
 }
-#intro { opacity: .6; padding: 8px; pointer-events: none }
+#intro { opacity: .68; padding: 8px; pointer-events: none }
 :root:not(.intro) #intro, .no-hints #intro { display: none }
 .no-hints #hints, main:not([data-state=active]) #hints { display: none }
-#hints button { display: flex; align-items: center; gap: .55em; padding: 6px 0; color: color-mix(in srgb,var(--text) 65%,transparent) }
+#hints button { display: flex; align-items: center; gap: .55em; padding: 6px 0; color: color-mix(in srgb,var(--text) 68%,transparent) }
 #hints button:disabled { opacity: .5; cursor: default }
 #hints button:enabled:hover { color: var(--text) }
 #open span { min-width: 4em; text-align: left }
@@ -133,29 +136,3 @@ main:has(> #search[inert]) ~ #tools, #search[inert] ~ #hints { visibility: hidde
 }
 #cancel kbd { color: inherit; border-color: color-mix(in srgb,currentColor 40%,transparent) }
 @keyframes fade { from { opacity: 0 } }
-
-#pins {
-  background: transparent; color: var(--text); border: 0; padding: 12px;
-  width: min(660px,90vw,106vh); overflow: visible;
-}
-#pins::backdrop { background: var(--paper) }
-#pins[open] { animation: appear calc(var(--speed) * .5) ease-out }
-@keyframes appear { from { transform: translateY(8px) scale(.97); opacity: 0 } }
-#grid {
-  outline: none;
-  display: grid; grid-template-columns: repeat(4,minmax(0,1fr));
-  gap: 12px; grid-auto-rows: min(132px,21vh);
-}
-#grid button {
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 12px; font-size: 30px; line-height: 36px; background: light-dark(#ffffff69,#ffffff0b); border-radius: 18px;
-  transition: background calc(var(--speed) * .35), transform calc(var(--speed) * .35);
-}
-#grid button:hover, #grid button:focus-visible { background: var(--brand); color: var(--label); transform: translateY(-3px) }
-#grid svg { width: 36px; height: 36px }
-#grid span { font: 550 14px system-ui, sans-serif; max-width: 90%; text-overflow: ellipsis; overflow: hidden; white-space: nowrap }
-#grid kbd { position: absolute; top: 10px; right: 12px; opacity: .6; font: 12px ui-monospace, monospace }
-#pins footer:not([hidden]) { display: flex; align-items: center; justify-content: center; margin-top: 18px; gap: 16px; font: 13px system-ui, sans-serif }
-#pins footer button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50% }
-#pins footer button:hover { background: light-dark(#0001,#fff1) }
-#pins button:disabled { opacity: .3; cursor: default }

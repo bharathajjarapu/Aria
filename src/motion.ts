@@ -8,19 +8,6 @@ let points: number[] = []
 let stroke = 0
 let frame = 0
 let state: 'idle' | 'active' | 'leaving' = 'idle'
-let finish: (() => void) | undefined
-
-export function leave(done: () => void, quick: boolean) {
-  if (quick) done()
-  else finish = done
-  if (quick || !surface.hidden || state !== 'active') morph('leaving')
-}
-
-function complete() {
-  const done = finish
-  finish = undefined
-  done?.()
-}
 
 function spring(progress: number) {
   if (progress === 1) return 1
@@ -44,7 +31,6 @@ function draw(shape: number[], panel: boolean) {
 }
 
 export function morph(next: typeof state, resize = false) {
-  if (next !== 'leaving') finish = undefined
   const weight = prefs.thin ? 6 : 15
   if (stroke !== weight) {
     stroke = weight
@@ -82,7 +68,6 @@ export function morph(next: typeof state, resize = false) {
   const bent = [0, top, 0, top, size, middle - size * .2, size, 0]
   if (!duration) {
     draw(state === 'idle' ? idle : state === 'active' ? open : cover, state !== 'idle')
-    if (state === 'leaving') complete()
     return
   }
 
@@ -103,9 +88,7 @@ export function morph(next: typeof state, resize = false) {
   }
 
   function paint(now: number) {
-    // Finish the chevron flight faster when Enter is already queued.
-    const speed = finish && state === 'active' ? 2 : 1
-    elapsed += Math.max(0, now - last) * speed / duration
+    elapsed += Math.max(0, now - last) / duration
     last = now
     if (state === 'leaving') {
       const source = panel ? start : flat
@@ -114,12 +97,11 @@ export function morph(next: typeof state, resize = false) {
       // Start expanding as the tip crosses the right edge.
       const expand = Math.min(1, Math.max(0, (elapsed - .3) / .75))
       draw(blend(blend(source, forward, travel), cover, expand ** 2), true)
-      if (expand === 1) return complete()
+      if (expand === 1) return
     } else if (returning && state === 'active') {
       draw(blend(start, open, sweep(Math.min(1, elapsed))), true)
       if (elapsed >= 1) return
     } else if (state === 'active') {
-      if (finish && elapsed >= 1) return morph('leaving')
       if (!panel && elapsed < 1) {
         fly(start, elapsed)
       } else {
@@ -144,6 +126,6 @@ export function morph(next: typeof state, resize = false) {
 }
 
 window.addEventListener('resize', () => {
-  if (!finish) morph(state, true)
+  morph(state, true)
 })
 morph('idle', true)

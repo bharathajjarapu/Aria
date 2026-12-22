@@ -15,9 +15,6 @@ import {
     Pin,
     RotateCcw,
     Search,
-    Star,
-    Zap,
-    Heart,
     ListOrdered,
     GripVertical,
     ChevronUp,
@@ -45,12 +42,6 @@ const tabs = [
     ["About", Info],
 ] as const;
 
-const symbols = [
-    ["star", Star],
-    ["bolt", Zap],
-    ["heart", Heart],
-] as const;
-
 const bindings = [
     ["Go to destination", "Enter"],
     ["Open in a new tab", "Shift + Enter"],
@@ -58,7 +49,6 @@ const bindings = [
     ["Select suggestion", "↑  ↓  or  → at end"],
     ["Cycle suggestions", "←  →"],
     ["Clear or cancel", "Esc"],
-    ["Pinned shortcuts", "Hold Shift"],
     ["Open settings", "⌘ / Ctrl + ,"],
 ];
 ---
@@ -306,7 +296,7 @@ const bindings = [
                         <button
                             type="button"
                             id="pin"
-                            title="Show in the Shift menu"
+                            title="Show on the homepage"
                         >
                             <Pin size={14} />
                             <span></span>
@@ -403,26 +393,10 @@ const bindings = [
                         <div>
                             Icon
                             <div class="choices">
-                                <label>
-                                    <input
-                                        type="radio"
-                                        name="icon"
-                                        value=""
-                                        checked
-                                    />
-                                    Default
-                                </label>
-                                {symbols.map(([name, Icon]) => (
-                                    <label>
-                                        <input
-                                            type="radio"
-                                            name="icon"
-                                            value={name}
-                                            aria-label={name}
-                                        />
-                                        <Icon size={15} />
-                                    </label>
-                                ))}
+                                <button type="button" id="defaultIcon">Default</button>
+                                <input type="text" id="mark" aria-label="Icon text" placeholder="Text" title="Up to two characters" autocomplete="off" />
+                                <button type="button" id="upload" title="SVG up to 1 KB">Upload SVG</button>
+                                <input type="file" id="image" accept="image/svg+xml" hidden />
                             </div>
                         </div>
                         <div>
@@ -1100,7 +1074,7 @@ const bindings = [
         background: color-mix(in srgb, var(--brand) 17%, var(--background));
         color: color-mix(in srgb, var(--brand) 66%, var(--ink));
     }
-    .badge :global(svg) {
+    .badge :global(:is(svg, img)) {
         width: 17px;
         height: 17px;
     }
@@ -1160,7 +1134,13 @@ const bindings = [
         fill: currentColor;
         opacity: 0.16;
     }
-    .wave span :global(svg) {
+    .wave :global(.monogram) {
+        font-size: 19px;
+    }
+    .badge :global(.monogram) {
+        font-size: 11px;
+    }
+    .wave span :global(:is(svg, img)) {
         display: block;
         margin: auto;
         width: 28px;
@@ -1248,6 +1228,14 @@ const bindings = [
         gap: 1px;
         color: var(--muted);
     }
+    #mark {
+        width: 48px;
+        text-align: center;
+        border-radius: 6px;
+        height: 26px;
+        font-size: 12px;
+    }
+    .choices button,
     .choices label {
         position: relative;
         padding: 0 10px;
@@ -1256,7 +1244,7 @@ const bindings = [
         font-size: 12px;
         font-weight: 500;
     }
-    .choices input {
+    .choices input[type="radio"] {
         position: absolute;
         inset: 0;
         opacity: 0;
@@ -1264,9 +1252,11 @@ const bindings = [
         margin: 0;
         cursor: pointer;
     }
-    .choices label:hover {
+    .choices button:hover, .choices label:hover {
         color: var(--ink);
     }
+    .choices [aria-pressed="true"],
+    #mark:not(:placeholder-shown),
     .choices label:has(:checked) {
         background: var(--ink);
         color: var(--background);
@@ -1312,5 +1302,39 @@ const bindings = [
         grid-template-columns: 1fr 1fr;
         gap: 14px;
         margin-bottom: 12px;
+    }
+    @media (max-width: 600px) {
+        dialog[open] {
+            grid-template: auto 56px minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        aside {
+            grid-row: auto;
+            border-right: 0;
+            border-bottom: 1px solid var(--line);
+        }
+        aside strong {
+            display: none;
+        }
+        nav {
+            display: flex;
+            gap: 4px;
+            overflow-x: auto;
+        }
+        nav button,
+        nav button:not([data-group]) + [data-group],
+        nav [data-group] + button:not([data-group]) {
+            width: auto;
+            flex: none;
+            margin: 8px 0;
+        }
+        select {
+            width: 150px;
+        }
+        #backups {
+            width: auto;
+        }
+        .backgrounds {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 </style>

@@ -1,5 +1,5 @@
 import { address, catalog, defaults, sites, standard, type Binding } from './routes'
-import { contrast } from './brand'
+import { contrast, isSvg, letters } from './brand'
 
 const limit = 50
 const version = 1
@@ -24,13 +24,25 @@ export const initial = {
   history: [] as string[],
 }
 
+// Keep previous icon choices readable in saved settings and backups.
+function symbol(icon?: string) {
+  if (icon === 'star') return 'text:★'
+  if (icon === 'bolt') return 'text:⚡'
+  if (icon === 'heart') return 'text:♥'
+  return icon
+}
+
 function binding(value?: Binding) {
   const valid = (key: unknown) => typeof key === 'string' && /^[a-z0-9_-]{1,24}$/.test(key) && key !== 'ai'
   if (!value || !valid(value.key)) return
   const result: Binding = { key: value.key }
   if (Array.isArray(value.aliases)) result.aliases = value.aliases.filter(valid)
   if (typeof value.color === 'string' && hex.test(value.color)) result.color = value.color
-  if (value.icon && ['star', 'bolt', 'heart'].includes(value.icon)) result.icon = value.icon
+  const icon = symbol(value.icon)
+  if (typeof icon === 'string' && icon.length <= 100000) {
+    if (icon.startsWith('text:') && icon.length > 5 && letters(icon.slice(5)) === icon.slice(5)) result.icon = icon
+    if (isSvg(icon) || /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(icon)) result.icon = icon
+  }
   if (value.tone === 'light' || value.tone === 'dark') result.tone = value.tone
   if (typeof value.pattern === 'boolean') result.pattern = value.pattern
   return result
@@ -89,14 +101,14 @@ function apply(changes: Partial<typeof initial>) {
       prefs.deleted = prefs.deleted.filter(id => id !== initial.engine)
       book = catalog(prefs)
     }
-    prefs.engine = book.engine.id
-    prefs.assistant = book.assistant?.id ?? ''
+    if (!prefs.disabled.includes(prefs.engine)) prefs.engine = book.engine.id
+    if (!prefs.disabled.includes(prefs.assistant)) prefs.assistant = book.assistant?.id ?? ''
     prefs.pins = [...new Set(prefs.pins.filter(id => book.ids.has(id)))]
     prefs.disabled = prefs.disabled.filter(id => book.ids.has(id))
     prefs.deleted = prefs.deleted.filter(id => standard.ids.has(id))
     if (prefs.order.length) {
       prefs.order = prefs.order.filter(id => book.ids.has(id))
-      if (!prefs.order.length) prefs.order = [prefs.engine]
+      if (!prefs.order.length) prefs.order = [book.engine.id]
     }
   }
   const root = document.documentElement
@@ -140,7 +152,7 @@ export function backup() {
 function intact(source: Binding | string, clean?: Binding | string) {
   if (!clean || typeof clean === 'string') return false
   if (typeof source === 'string') return source === clean.key
-  return source.key === clean.key && source.color === clean.color && source.icon === clean.icon &&
+  return source.key === clean.key && source.color === clean.color && symbol(source.icon) === clean.icon &&
     source.tone === clean.tone && source.pattern === clean.pattern &&
     (source.aliases === undefined || (Array.isArray(source.aliases) && source.aliases.length === clean.aliases?.length))
 }

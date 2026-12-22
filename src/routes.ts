@@ -83,11 +83,6 @@ export const defaults: Preferences = {
   pins: ['yt', 'wa', 'gm', 'gpt'],
 }
 
-export const letters: Record<string, string> = {
-  yt: 'Y', tg: 'M', wa: 'W', r: 'R', gh: 'G', gpt: 'C', tr: 'T',
-  ig: 'I', sp: 'P', dc: 'D', tw: 'H', nf: 'N', x: 'X', li: 'L', gm: 'E', gd: 'V', amz: 'A', w: 'K',
-}
-
 export function catalog(prefs: Preferences) {
   // Pins and defaults use the original ID even after a shortcut changes.
   const builtins = sites.filter(site => !prefs.deleted.includes(site.key)).map(site => {
@@ -123,9 +118,15 @@ export type Entry = ReturnType<typeof catalog>['all'][number]
 export const standard = catalog(defaults)
 
 export function address(text: string) {
-  if (/\s/.test(text) || !/^(https?:\/\/|(?:[\w-]+\.)+[a-z]{2,}(?=[:/?#]|$)|localhost:\d+|(?:\d+\.){3}\d+)/i.test(text)) return
+  if (/\s/.test(text)) return
+  const explicit = /^https?:\/\//i.test(text)
+  const local = /^(localhost|\[::1\]|(?:\d+\.){3}\d+)(?=[:/?#]|$)/i.test(text)
+  if (!explicit && !local) {
+    if (!/^(?:[\w-]+\.)+[a-z]{2,}(?=[:/?#]|$)/i.test(text)) return
+    if (/^[\w.-]+\.(js|jsx|tsx|json|txt|html|css)$/i.test(text)) return
+  }
   try {
-    const url = new URL(/^https?:/i.test(text) ? text : 'https://' + text)
+    const url = new URL(explicit ? text : (local ? 'http://' : 'https://') + text)
     if (!url.username && !url.password) return url
   } catch {
     return
@@ -134,10 +135,11 @@ export function address(text: string) {
 
 type Route = {
   site: Site
-  action: 'Search' | 'Ask' | 'Open' | 'Choose'
+  action: 'Search' | 'Ask' | 'Open' | 'Choose' | 'Blocked'
   term: string
   url?: string
   plain?: boolean
+  phrase?: string
   error?: string
 }
 
@@ -156,6 +158,10 @@ export function query(key: string, term: string) {
 export function resolve(input: string, book = standard): Route {
   const raw = input.trim().toWellFormed()
   const { engine, assistant, lookup } = book
+  // Never fall back to a web search for a URL containing credentials.
+  if (/https?:[\\/]+[^/?#\s]*@/i.test(raw)) {
+    return { site: engine, action: 'Blocked', term: '', error: 'Remove the username and password from the URL.' }
+  }
   const link = address(raw)
   if (link) {
     const site = { name: link.hostname, home: link.href, key: '' }
@@ -170,13 +176,18 @@ export function resolve(input: string, book = standard): Route {
   const part = suffix ? raw.slice(0, suffix.index) : match?.[3] ?? ''
   const term = part.trim().replace(/^"([^"]+)"$/, '$1')
   const path = !suffix && match?.[2] === '/'
+  if (!bang && path && (site?.path || site?.engine) && /\s/.test(part)) {
+    return { site: engine, term: raw, action: 'Search', plain: true, url: search(engine, raw) }
+  }
   if (site && !term) return { site, term, action: 'Open', url: site.home }
   if (site && path && site.path) {
     const base = site.path.startsWith('https:') ? site.path : site.home + site.path
-    return { site, action: 'Open', term, url: base + term.split('/').map(encodeURIComponent).join('/') }
+    return { site, action: 'Open', term, url: new URL(base + term).href }
   }
   if (site && !path && (site.search || site.ai)) {
-    return { site, action: site.ai ? 'Ask' : 'Search', term, url: search(site, term) }
+    // A full name like “Claude” can also be the subject of a web search.
+    const named = !bang && match?.[2] !== '?' && key === site.name.toLowerCase() && site !== engine
+    return { site, action: site.ai ? 'Ask' : 'Search', term, url: search(site, term), phrase: named ? raw : undefined }
   }
   if (bang || site) {
     return { site: site ?? engine, action: 'Choose', term, error: site ? 'This shortcut only opens a site' : 'Choose a shortcut' }

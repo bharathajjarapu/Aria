@@ -17,7 +17,8 @@ test('Aria opens offline on new tabs and shares settings between them', async te
   context.on('weberror', error => errors.push(error.error().message))
   const page = context.pages()[0]
   await page.goto('chrome://newtab/')
-  assert.match(page.url(), /^chrome-extension:\/\/[a-p]+\/index\.html$/)
+  // Changing this ID would disconnect unpacked installs from their saved settings.
+  assert.equal(page.url(), 'chrome-extension://eidfdafimhkfjhladpmblmbncedgkcgb/index.html')
   assert.equal(await page.title(), 'Aria')
   assert.equal(await page.locator('script:not([src])').count(), 0)
   assert.ok(await page.isVisible('#intro'))

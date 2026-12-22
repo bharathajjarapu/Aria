@@ -81,6 +81,13 @@ test('only valid web destinations can open directly', () => {
   }
 })
 
+test('local addresses open over http', () => {
+  assert.equal(address('localhost:4321')?.href, 'http://localhost:4321/')
+  assert.equal(address('192.168.1.1/admin')?.href, 'http://192.168.1.1/admin')
+  assert.equal(address('https://localhost:8443')?.href, 'https://localhost:8443/')
+  assert.equal(address('example.com')?.href, 'https://example.com/')
+})
+
 test('remaps update bangs and direct opens while preserving engine and AI choices', () => {
   const book = catalog({ ...defaults, bindings: { g: 'web', gh: 'g', yt: 'video', gpt: 'ask' } })
   assert.equal(resolve('g/owner/project', book).url, 'https://github.com/owner/project')
@@ -102,4 +109,27 @@ test('custom engines use their search origin and fall back after removal', () =>
   assert.equal(resolve('c++ api', book).url, 'https://find.test/?q=c%2B%2B%20api')
   assert.equal(resolve('docs', book).url, site.home)
   assert.equal(resolve('c++ api', catalog(prefs)).url, resolve('c++ api').url)
+})
+
+test('credentials never become searches or shortcuts', () => {
+  for (const input of ['https://user:pass@example.com/', 'http://user@localhost', 'https://a:b@example.org !g']) {
+    const route = resolve(input)
+    assert.ok(route.error)
+    assert.equal(route.url, undefined)
+    assert.ok(!route.plain)
+  }
+  assert.equal(resolve('https://example.com/@user').action, 'Open')
+  assert.equal(resolve('gpt compare https://example.com with @Aria').action, 'Ask')
+})
+
+test('technical queries stay searchable and local links preserve their paths', () => {
+  for (const input of ['node.js', 'next.js', 'package.json', '1.2.3.4foo', '4.18.0.305.el8', 'x/y chromosome', 'w/o sugar', 'g/cm3 to kg']) {
+    assert.ok(resolve(input).plain, input)
+  }
+  assert.equal(resolve('localhost').url, 'http://localhost/')
+  assert.equal(resolve('localhost/admin').url, 'http://localhost/admin')
+  assert.equal(resolve('[::1]:8080').url, 'http://[::1]:8080/')
+  assert.equal(resolve('gh/a/b?tab=issues#top').url, 'https://github.com/a/b?tab=issues#top')
+  assert.equal(resolve('https://node.js').action, 'Open')
+  assert.equal(resolve('example.org/main.js').url, 'https://example.org/main.js')
 })

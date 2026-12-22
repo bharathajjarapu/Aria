@@ -1,8 +1,8 @@
 import './settings'
-import { letters, query, resolve } from './routes'
+import { query, resolve } from './routes'
 import { book, prefs, remember, sync } from './preferences'
 import { icon, paint } from './brand'
-import { leave, morph } from './motion'
+import { morph } from './motion'
 
 const limit = 4
 const main = document.querySelector('main')!
@@ -67,7 +67,7 @@ function preview() {
 }
 
 function value(row: HTMLButtonElement) {
-  return row.dataset.kind === 'destination' && !route.error ? query(row.value, route.term) : row.value
+  return row.dataset.kind === 'destination' && !route.error ? query(row.value, route.phrase ?? route.term) : row.value
 }
 
 function option(label: string, text = label, hint = '', kind = 'completion') {
@@ -75,6 +75,7 @@ function option(label: string, text = label, hint = '', kind = 'completion') {
   button.type = 'button'
   button.tabIndex = -1
   button.setAttribute('role', 'option')
+  button.dir = 'auto'
   button.value = text
   button.dataset.kind = kind
   button.textContent = label
@@ -126,12 +127,12 @@ if (import.meta.env.MODE !== 'extension') {
 // Fill unused slots with unique, plain search suggestions.
 function suggest(items: unknown) {
   if (!Array.isArray(items) || selected >= 0 || dialog.open) return
-  const seen = new Set([input.value, ...Array.from(results.children, (item) => item.textContent)])
+  const seen = new Set([input.value, ...Array.from(results.children, item => item.textContent ?? '')].map(text => text.toLowerCase()))
   for (const text of items.slice(0, 6)) {
-    if (typeof text !== 'string' || text.length > 120 || seen.has(text) || !resolve(text, book).plain) continue
+    if (typeof text !== 'string' || text.length > 120 || seen.has(text.toLowerCase()) || !resolve(text, book).plain) continue
     if (results.firstElementChild?.matches('[data-kind=destination]')) results.replaceChildren()
     if (results.childElementCount >= limit) break
-    seen.add(text)
+    seen.add(text.toLowerCase())
     results.append(option(text))
   }
 }
@@ -176,6 +177,7 @@ function matches(raw: string) {
 
 function alternatives() {
   const { cycle } = book
+  if (route.phrase) return cycle.filter(site => site !== route.site).slice(0, limit)
   const current = cycle.findIndex(site => site === route.site)
   const count = Math.min(limit, current < 0 ? cycle.length : cycle.length - 1)
   return Array.from({ length: count }, (_, index) => cycle[(current + 1 + index) % cycle.length])
@@ -188,7 +190,11 @@ function update({ browse = false, live = false } = {}) {
   const previous = route
   morph(raw || browse ? 'active' : 'idle')
   route = resolve(raw, book)
-  const changed = !live || manual || !previous.term ||
+  // A destination inserted by Tab is always a command.
+  const continuing = previous.site === route.site && previous.term && !previous.phrase &&
+    route.site.key === route.site.name.toLowerCase()
+  if (live ? continuing : raw !== previous.phrase) route.phrase = undefined
+  const changed = !live || manual || !previous.term || !!previous.phrase !== !!route.phrase ||
     previous.site !== route.site || previous.action !== route.action ||
     previous.plain !== route.plain || previous.error !== route.error
   manual = false
@@ -211,7 +217,7 @@ function update({ browse = false, live = false } = {}) {
     return
   }
 
-  const rows = matches(raw)
+  const rows = route.action === 'Blocked' ? [] : matches(raw)
   if (live && route.plain && prefs.remote && rows.length < limit &&
       raw.length >= 3 && raw.length <= 160 && !/[!@:/]/.test(raw) && !/\S\.\S/.test(raw)) {
     timer = window.setTimeout(() => autocomplete(raw), 250)
@@ -292,17 +298,15 @@ async function go({ tab = false, clipboard = false } = {}) {
     }
   }
   if (!url) return
+  if (plain) remember(term)
   if (tab || prefs.tab) {
-    if (plain) remember(term)
     window.open(url, '_blank', 'noopener,noreferrer')
     edit('')
   } else {
     form.inert = true
-    leave(() => {
-      if (plain) remember(term)
-      reveal = window.setTimeout(() => (cancel.hidden = false), 2000)
-      location.assign(url)
-    }, prefs.motion === 'fast')
+    reveal = window.setTimeout(() => (cancel.hidden = false), 2000)
+    location.assign(url)
+    morph('leaving')
   }
 }
 
@@ -334,7 +338,6 @@ gear.addEventListener('click', () => {
   dialog.onclose = () => edit(input.value)
 })
 window.addEventListener('preferences', () => {
-  if (pins.open) pins.close()
   if (!form.inert && !dialog.open) update()
 })
 window.addEventListener('pageshow', event => {
@@ -346,87 +349,14 @@ window.addEventListener('pageshow', event => {
   edit('')
 })
 
-const pins = document.querySelector<HTMLDialogElement>('#pins')!
-const grid = pins.querySelector<HTMLElement>('#grid')!
-const footer = pins.querySelector('footer')!
-const [previous, next] = footer.querySelectorAll('button')
-const size = 12
-let page = 0
-let hold = 0
-let wheel = 0
-
-function launch(id: string) {
-  pins.close()
-  const site = book.ids.get(id)
-  if (!site) return
-  edit(site.key)
-  go()
+// Firefox 140 needs an explicit backdrop handler.
+if (!('closedBy' in HTMLDialogElement.prototype)) {
+  dialog.addEventListener('pointerdown', event => {
+    if (event.target === dialog && !event.button) dialog.close()
+  })
 }
-
-function show(index: number) {
-  const pages = Math.ceil(book.pins.length / size)
-  if (!pages) return
-  page = Math.max(0, Math.min(index, pages - 1))
-  grid.replaceChildren()
-  for (const id of book.pins.slice(page * size, (page + 1) * size)) {
-    const site = book.ids.get(id)!
-    const tile = document.createElement('button')
-    const label = document.createElement('span')
-    label.textContent = site.name
-    paint(tile, site)
-    tile.append(icon(site), label)
-    if (prefs.tips && prefs.hotkeys && letters[id]) {
-      const key = document.createElement('kbd')
-      key.textContent = letters[id]
-      tile.append(key)
-    }
-    tile.onclick = () => launch(id)
-    grid.append(tile)
-  }
-  footer.hidden = pages < 2
-  previous.disabled = page === 0
-  next.disabled = page === pages - 1
-  footer.querySelector('span')!.textContent = (page + 1) + ' / ' + pages
-  if (!pins.open) pins.showModal()
-  else grid.focus()
-}
-
-function move(direction: number) {
-  const tiles = grid.querySelectorAll('button')
-  const current = Array.from(tiles).findIndex(tile => tile === document.activeElement)
-  const offset = current < 0 ? (direction > 0 ? 0 : tiles.length - 1) : current + direction
-  const count = book.pins.length
-  const index = (page * size + offset + count) % count
-  const destination = Math.floor(index / size)
-  if (destination !== page) show(destination)
-  const tile = grid.children[index % size] as HTMLButtonElement
-  tile.focus()
-}
-
-previous.onclick = () => show(page - 1)
-next.onclick = () => show(page + 1)
-pins.onwheel = event => {
-  if (event.timeStamp < wheel || !event.deltaY) return
-  wheel = event.timeStamp + 300
-  show(page + Math.sign(event.deltaY))
-}
-document.addEventListener('contextmenu', event => {
-  if (dialog.open || form.inert || input.value || !book.pins.length) return
-  event.preventDefault()
-  if (pins.open) pins.close()
-  else show(0)
-})
-window.addEventListener('blur', () => {
-  clearTimeout(hold)
-  main.classList.add('paused')
-})
+window.addEventListener('blur', () => main.classList.add('paused'))
 window.addEventListener('focus', () => main.classList.remove('paused'))
-document.addEventListener('keyup', event => {
-  if (event.key !== 'Shift') return
-  clearTimeout(hold)
-  if (hold && pins.open) pins.close()
-  hold = 0
-})
 
 document.addEventListener('keydown', (event) => {
   if (dialog.open || event.isComposing) return
@@ -434,34 +364,6 @@ document.addEventListener('keydown', (event) => {
   if (!prefs.hotkeys && key !== 'Enter' && key !== 'Escape') return
   const modified = event.ctrlKey || event.metaKey || event.altKey
   const sideways = key === 'ArrowLeft' || key === 'ArrowRight'
-  if (pins.open) {
-    if (sideways && !modified) {
-      event.preventDefault()
-      move(key === 'ArrowLeft' ? -1 : 1)
-    } else if (key === 'PageUp' || key === 'PageDown') {
-      event.preventDefault()
-      show(page + (key === 'PageUp' ? -1 : 1))
-    } else if (key.length === 1 && !modified) {
-      const id = book.pins.find(pin => letters[pin] === key.toUpperCase())
-      if (id) {
-        event.preventDefault()
-        launch(id)
-      } else if (hold) {
-        event.preventDefault()
-        pins.close()
-        edit(key)
-      }
-    }
-    return
-  }
-  clearTimeout(hold)
-  hold = 0
-  if (key === 'Shift' && !event.repeat && !form.inert && !input.value && !event.ctrlKey && !event.metaKey) {
-    hold = window.setTimeout(() => {
-      if (!dialog.open && !input.value && !form.inert) show(0)
-    }, 180)
-    return
-  }
   if (!form.inert && (event.metaKey || event.ctrlKey) && key === ',') {
     event.preventDefault()
     gear.click()
@@ -503,7 +405,7 @@ function cycle(event: Event) {
   else {
     const next = alternatives()[0]
     if (!next) return
-    edit(query(next.key, route.site.key ? route.term : input.value.trim()))
+    edit(query(next.key, route.phrase ?? (route.site.key ? route.term : input.value.trim())))
   }
   event.preventDefault()
 }

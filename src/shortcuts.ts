@@ -1,4 +1,4 @@
-import { icon, paint } from './brand'
+import { icon, isSvg, letters, paint } from './brand'
 import { book, prefs, save } from './preferences'
 import { address, defaults, standard, type Binding, type Entry, type Site } from './routes'
 
@@ -34,8 +34,14 @@ const title = form.querySelector<HTMLInputElement>('[name=title]')!
 const url = form.querySelector<HTMLInputElement>('[name=url]')!
 const search = form.querySelector<HTMLInputElement>('[name=search]')!
 const color = form.querySelector<HTMLButtonElement>('#shortcut')!
+const mark = form.querySelector<HTMLInputElement>('#mark')!
+const file = form.querySelector<HTMLInputElement>('#image')!
+const upload = form.querySelector<HTMLButtonElement>('#upload')!
+const reset = form.querySelector<HTMLButtonElement>('#defaultIcon')!
 let category = ''
 let editing: Entry | undefined
+let original = ''
+let artwork = ''
 let aliases: string[] = []
 
 function field(name: string) {
@@ -75,6 +81,7 @@ function arrange() {
     const option = choice.firstElementChild!.cloneNode(true) as HTMLOptionElement
     option.value = site.id
     option.ariaLabel = site.name
+    if (!CSS.supports('appearance: base-select')) option.label = site.name
     describe(option, site)
     destination.append(option)
   }
@@ -178,9 +185,10 @@ export function refresh() {
     if (type(site) !== category) continue
     const button = row.firstElementChild!.cloneNode(true) as HTMLButtonElement
     button.dataset.id = site.id
-    button.setAttribute('aria-label', 'Edit ' + site.name)
+    const off = prefs.disabled.includes(site.id)
+    button.setAttribute('aria-label', 'Edit ' + site.name + (off ? ', disabled' : ''))
     describe(button, site)
-    if (prefs.disabled.includes(site.id)) {
+    if (off) {
       button.classList.add('off')
       button.querySelector('kbd')!.textContent = 'Disabled'
     }
@@ -227,7 +235,7 @@ function editor(site?: Entry) {
   url.value = site?.home ?? ''
   search.value = site?.search ?? ''
   key.value = site?.key ?? ''
-  if (site?.icon) field('icon').value = site.icon
+  setIcon(site?.icon === builtin?.icon ? '' : site?.icon)
   if (site?.tone) field('tone').value = site.tone
   if (site?.pattern != null) field('pattern').value = site.pattern ? 'on' : 'off'
   color.dataset.default = builtin?.color ?? ''
@@ -237,6 +245,7 @@ function editor(site?: Entry) {
   status.textContent = ''
   chips()
   draw()
+  original = JSON.stringify(options())
   if (builtin) key.focus()
   else title.focus()
 }
@@ -277,14 +286,52 @@ function collect() {
   return true
 }
 
+// Keep only one icon source active.
+function setIcon(value = '') {
+  file.value = ''
+  mark.value = value.startsWith('text:') ? value.slice(5) : ''
+  artwork = value
+  upload.ariaPressed = String(!!value && !mark.value)
+  reset.ariaPressed = String(!value)
+}
+
+reset.onclick = () => {
+  setIcon()
+  status.textContent = ''
+  draw()
+}
+// Some keyboards finish composition without another input event.
+function write() {
+  const text = letters(mark.value)
+  setIcon(text ? 'text:' + text : '')
+  draw()
+}
+mark.addEventListener('compositionend', write)
+upload.onclick = () => file.click()
+
+// Keep the original vector instead of expanding it into a bitmap.
+file.onchange = async () => {
+  const selected = file.files?.[0]
+  if (!selected) return
+  const valid = selected.size <= 1024 && selected.type === file.accept
+  const svg = valid ? (await selected.text().catch(() => '')).trim() : ''
+  if (file.files?.[0] !== selected) return
+  file.value = ''
+  if (!isSvg(svg)) {
+    status.textContent = 'Choose a valid SVG up to 1 KB.'
+    return
+  }
+  setIcon(svg)
+  draw()
+}
+
 function options(): Binding {
   const values: Binding = { key: key.value.toLowerCase(), aliases }
   const pattern = field('pattern').value
   if (pattern) values.pattern = pattern === 'on'
-  for (const name of ['icon', 'tone'] as const) {
-    const value = field(name).value
-    if (value) values[name] = value
-  }
+  const tone = field('tone').value
+  if (tone) values.tone = tone
+  if (artwork) values.icon = artwork
   if (color.value) values.color = color.value
   return values
 }
@@ -311,8 +358,11 @@ function draw(target?: EventTarget | null) {
 function change(next?: Site) {
   if (next && !next.engine && lastEngine()) return
   const id = editing?.id
-  const custom = prefs.custom.filter(site => site.key !== editing?.key)
-  if (next) custom.unshift(next)
+  const custom = [...prefs.custom]
+  const index = custom.findIndex(site => site.key === editing?.key)
+  if (index < 0 && next) custom.unshift(next)
+  else if (next) custom[index] = next
+  else if (index >= 0) custom.splice(index, 1)
   const replacement = next ? 'custom:' + next.key : ''
   const rename = (value: string) => value === id ? replacement : value
   save({ custom, engine: rename(prefs.engine), assistant: rename(prefs.assistant),
@@ -330,9 +380,12 @@ function change(next?: Site) {
 
 form.onsubmit = event => {
   event.preventDefault()
-  if (!collect()) return
+  if (file.value || !collect()) return
   if (editing && standard.ids.has(editing.id)) {
-    save({ bindings: { ...prefs.bindings, [editing.id]: options() } })
+    const binding = options()
+    if (JSON.stringify(binding) !== original) {
+      save({ bindings: { ...prefs.bindings, [editing.id]: binding } })
+    }
     refresh()
     return
   }
@@ -396,6 +449,10 @@ alias.onkeydown = event => {
 }
 form.oninput = event => {
   status.textContent = ''
+  if (event.target === mark) {
+    if (!event.isComposing) write()
+    return
+  }
   if (event.target !== alias && event.target !== key && event.target !== search && event.target !== url) draw(event.target)
 }
 
