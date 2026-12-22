@@ -23,6 +23,7 @@ if (firefox) {
     data_collection_permissions: { required: ['none'], optional: ['searchTerms'] },
   }
   const { minimum_chrome_version, key, ...base } = manifest
-  const addon = { ...base, browser_specific_settings: { gecko } }
+  const gecko_android = { strict_min_version: '142.0' }
+  const addon = { ...base, browser_specific_settings: { gecko, gecko_android } }
   await writeFile(folder + 'manifest.json', JSON.stringify(addon, null, 2) + '\n')
 }

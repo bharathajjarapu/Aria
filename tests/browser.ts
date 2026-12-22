@@ -188,6 +188,21 @@ test('sidebar categories open a list or an editor, one at a time', async test =>
   assert.ok(await page.isHidden('#shortcuts'))
 })
 
+test('shortcut icon controls fit with wider fonts across the column breakpoint', async test => {
+  const { page, click } = await setup(test)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await click('Settings')
+  await click('Sites')
+  await click('Add')
+  await page.addStyleTag({ content: '#add .choices button { letter-spacing: 1px }' })
+  for (const width of [760, 839, 840]) {
+    await page.setViewportSize({ width, height: 840 })
+    const row = page.locator('#add .options > div').first()
+    assert.ok(await row.evaluate(node => node.scrollWidth <= node.clientWidth), width + 'px')
+    await page.locator('#upload').click({ trial: true })
+  }
+})
+
 test('settings pause the texture and filter sites by alias and pin', async test => {
   const { page, click, fill, press } = await setup(test)
   const state = () => page.locator('#texture').evaluate(texture => getComputedStyle(texture).animationPlayState)
