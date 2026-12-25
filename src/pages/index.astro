@@ -27,7 +27,6 @@ const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
       <meta property="og:image:height" content="630" />
       <meta property="og:image:alt" content="Aria in dark mode with Google Search and pinned shortcuts for YouTube, WhatsApp, Gmail and ChatGPT." />
       <meta name="twitter:card" content="summary_large_image" />
-      <meta name="twitter:image" content={image} />
     </>}
     <link rel="icon" href="/favicon.svg" />
     <script src="../main.ts"></script>
@@ -52,12 +51,12 @@ const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
           </pattern>
           <rect width="100%" height="100%" fill="url(#pattern)" />
         </svg>
-        <button id="target" type="button" tabindex="-1">
+        <button id="target" tabindex="-1">
           <span id="logo"></span><span id="action"></span>
         </button>
       </div>
       <form id="search" role="search" autocomplete="off">
-        <textarea id="query" dir="auto" rows="1" placeholder="Search" aria-label="Search, open a website or ask AI" aria-autocomplete="list" aria-controls="results" aria-haspopup="listbox" autofocus spellcheck="false" maxlength="4096"></textarea>
+        <textarea id="query" dir="auto" rows="1" placeholder="Search" aria-label="Search, open a website or ask AI" aria-autocomplete="list" aria-controls="results" aria-haspopup="listbox" autofocus spellcheck="false"></textarea>
         <div id="results" role="listbox" aria-label="Suggestions"></div>
         <div id="notes">
           <button id="copy" type="button" hidden>Copy &amp; open</button>
@@ -68,7 +67,7 @@ const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
       <footer id="hints">
         <button id="cycle"><kbd>Tab</kbd>Switch</button>
         <button id="navigate"><kbd><ArrowLeft /></kbd><kbd><ArrowRight /></kbd>Navigate</button>
-        <button id="open" form="search"><kbd aria-label="Enter"><CornerDownLeft /></kbd><span></span></button>
+        <button id="open"><kbd aria-label="Enter"><CornerDownLeft /></kbd><span></span></button>
         <button id="erase"><kbd>Esc</kbd>Clear</button>
       </footer>
       <button id="cancel" aria-label="Cancel" hidden><kbd>Esc</kbd></button>

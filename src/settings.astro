@@ -26,16 +26,13 @@ import {
 import icons from "./icons.js";
 import Picker from "./picker.astro";
 
-const groups = [
-    ["AI", Sparkles, "ai", "AI assistants", "AI assistant"],
-    ["Apps", LayoutGrid, "app", "Apps", "App · Open only"],
-    ["Sites", Globe, "site", "Searchable sites", "Searchable site"],
-    ["Search", Search, "engine", "Search engines", "Search engine"],
-] as const;
 const tabs = [
     ["General", SlidersHorizontal],
     ["Appearance", Sun],
-    ...groups,
+    ["AI", Sparkles, "ai", "AI assistants"],
+    ["Apps", LayoutGrid, "app"],
+    ["Sites", Globe, "site", "Searchable sites"],
+    ["Search", Search, "engine", "Search engines"],
     ["Tab order", ListOrdered, "order"],
     ["Privacy", Shield],
     ["Keyboard", Keyboard],
@@ -103,35 +100,25 @@ const bindings = [
                 </div>
                 <div>
                     <label for="assistant">
-                        <span>
-                            Default AI <kbd>!ai</kbd>
-                        </span>
+                        Default AI <kbd>!ai</kbd>
                     </label>
-                    <select id="assistant" name="assistant"></select>
+                    <select id="assistant" name="assistant">
+                        <button>
+                            <selectedcontent></selectedcontent>
+                        </button>
+                    </select>
                 </div>
-                <div>
-                    <label for="tab">Open in new tab</label>
-                    <input id="tab" type="checkbox" role="switch" name="tab" />
-                </div>
-                {import.meta.env.MODE === "extension" && (
+                {[
+                    ["tab", "Open in new tab"],
+                    ...(import.meta.env.MODE === "extension" ? [["focus", "Focus new tabs"]] : []),
+                    ["prompts", "Copy prompts", "copy"],
+                    ["tips", "Show tips"],
+                ].map(([id, label, name = id]) => (
                     <div>
-                        <label for="focus">New tabs Focus</label>
-                        <input id="focus" type="checkbox" role="switch" name="focus" />
+                        <label for={id}>{label}</label>
+                        <input id={id} type="checkbox" role="switch" name={name} />
                     </div>
-                )}
-                <div>
-                    <label for="prompts">Copy prompts</label>
-                    <input
-                        id="prompts"
-                        type="checkbox"
-                        role="switch"
-                        name="copy"
-                    />
-                </div>
-                <div>
-                    <label for="tips">Show Tips</label>
-                    <input id="tips" type="checkbox" role="switch" name="tips" />
-                </div>
+                ))}
                 <div>
                     <span>Backups</span>
                     <div id="backups">
@@ -168,33 +155,16 @@ const bindings = [
                         <option value="dark">Dark</option>
                     </select>
                 </div>
-                <div>
-                    <label for="thin">Thin Outline</label>
-                    <input
-                        id="thin"
-                        type="checkbox"
-                        role="switch"
-                        name="thin"
-                    />
-                </div>
-                <div>
-                    <label for="uppercase">Uppercase Text</label>
-                    <input
-                        id="uppercase"
-                        type="checkbox"
-                        role="switch"
-                        name="uppercase"
-                    />
-                </div>
-                <div>
-                    <label for="textureToggle">Pattern</label>
-                    <input
-                        id="textureToggle"
-                        type="checkbox"
-                        role="switch"
-                        name="pattern"
-                    />
-                </div>
+                {[
+                    ["thin", "Thin outline"],
+                    ["uppercase", "Uppercase text"],
+                    ["textureToggle", "Pattern", "pattern"],
+                ].map(([id, label, name = id]) => (
+                    <div>
+                        <label for={id}>{label}</label>
+                        <input id={id} type="checkbox" role="switch" name={name} />
+                    </div>
+                ))}
                 <div>
                     <label for="motion">Motion</label>
                     <select id="motion" name="motion">
@@ -345,9 +315,10 @@ const bindings = [
                         <label>
                             Type
                             <select name="group">
-                                {groups.map(([, , group, , label]) => (
-                                    <option value={group}>{label}</option>
-                                ))}
+                                <option value="ai">AI assistant</option>
+                                <option value="app">App · Open only</option>
+                                <option value="site">Searchable site</option>
+                                <option value="engine">Search engine</option>
                             </select>
                         </label>
                         <label>
@@ -363,7 +334,7 @@ const bindings = [
                             <input
                                 name="search"
                                 required
-                                placeholder="https://example.org/search?q="
+                                placeholder="https://example.org/search?q=%s"
                             />
                         </label>
                     </div>
@@ -403,24 +374,20 @@ const bindings = [
                             Background
                             <Picker mode="shortcut" />
                         </div>
-                        {["tone", "pattern"].map((name) => (
+                        {[
+                            ["tone", "Text & icon", "Auto", "Dark", "Light"],
+                            ["pattern", "Pattern", "Default", "On", "Off"],
+                        ].map(([name, title, ...options]) => (
                             <div>
-                                {name === "tone" ? "Text & icon" : "Pattern"}
-                                <div class="choices">
-                                    {(name === "tone"
-                                        ? ["Auto", "Dark", "Light"]
-                                        : ["Default", "On", "Off"]
-                                    ).map((option, index) => (
+                                {title}
+                                <div class="choices" role="radiogroup" aria-label={title}>
+                                    {options.map((option, index) => (
                                         <label>
                                             <input
                                                 type="radio"
                                                 name={name}
-                                                value={
-                                                    index
-                                                        ? option.toLowerCase()
-                                                        : ""
-                                                }
-                                                checked={index === 0}
+                                                value={index ? option.toLowerCase() : ""}
+                                                checked={!index}
                                             />
                                             {option}
                                         </label>
@@ -448,24 +415,15 @@ const bindings = [
         </section>
         <section id="privacy" hidden>
             <div class="group">
-                <div>
-                    <label for="remote">Google suggestions</label>
-                    <input
-                        id="remote"
-                        type="checkbox"
-                        role="switch"
-                        name="remote"
-                    />
-                </div>
-                <div>
-                    <label for="remember">Save searches</label>
-                    <input
-                        id="remember"
-                        type="checkbox"
-                        role="switch"
-                        name="remember"
-                    />
-                </div>
+                {[
+                    ["remote", "Google suggestions"],
+                    ["remember", "Save searches"],
+                ].map(([id, label]) => (
+                    <div>
+                        <label for={id}>{label}</label>
+                        <input id={id} type="checkbox" role="switch" name={id} />
+                    </div>
+                ))}
                 <div>
                     <span id="count"></span>
                     <button id="clear">Clear history</button>
@@ -478,24 +436,15 @@ const bindings = [
         </section>
         <section id="keyboard" hidden>
             <div class="group keys">
-                <div>
-                    <label for="hotkeys">Keyboard shortcuts</label>
-                    <input
-                        id="hotkeys"
-                        type="checkbox"
-                        role="switch"
-                        name="hotkeys"
-                    />
-                </div>
-                <div>
-                    <label for="showHints">Keyboard hints</label>
-                    <input
-                        id="showHints"
-                        type="checkbox"
-                        role="switch"
-                        name="hints"
-                    />
-                </div>
+                {[
+                    ["hotkeys", "Keyboard shortcuts"],
+                    ["showHints", "Keyboard hints", "hints"],
+                ].map(([id, label, name = id]) => (
+                    <div>
+                        <label for={id}>{label}</label>
+                        <input id={id} type="checkbox" role="switch" name={name} />
+                    </div>
+                ))}
                 {bindings.map(([action, key]) => (
                     <div>
                         {action}
@@ -513,7 +462,7 @@ const bindings = [
                 loading="lazy"
             />
             <h2>Aria</h2>
-            <p>Aria is a Homepage built with Astro and TypeScript.</p>
+            <p>A homepage built with Astro and TypeScript.</p>
             <p>
                 Made with ❤️ and 💻 by{" "}
                 <a
@@ -543,7 +492,7 @@ const bindings = [
         </section>
     </article>
     <template id="reset">
-        <button class="reset" type="button">
+        <button class="reset">
             <RotateCcw size={14} />
         </button>
     </template>
@@ -590,11 +539,7 @@ const bindings = [
         box-shadow:
             0 20px 64px #11141d24,
             0 3px 12px #11141d0d;
-        font:
-            14px/1.45 -apple-system,
-            BlinkMacSystemFont,
-            system-ui,
-            sans-serif;
+        font: 14px/1.45 system-ui, sans-serif;
         letter-spacing: -0.01em;
         overscroll-behavior: contain;
     }
@@ -635,7 +580,8 @@ const bindings = [
     .group > div,
     .tools,
     .actions,
-    label:not([hidden]) {
+    .tools label,
+    .choices label {
         display: flex;
         align-items: center;
         gap: 9px;
@@ -654,9 +600,6 @@ const bindings = [
         font-weight: 500;
         transition: background calc(var(--speed) * 0.3);
     }
-    button[hidden] {
-        display: none;
-    }
     nav button {
         width: 100%;
         justify-content: start;
@@ -665,8 +608,7 @@ const bindings = [
         margin-bottom: 4px;
         color: var(--muted);
     }
-    nav button:not([data-group]) + [data-group],
-    nav [data-group] + button:not([data-group]) {
+    nav :where(:not([data-group]) + [data-group], [data-group] + :not([data-group])) {
         margin-top: 18px;
     }
     button:hover:enabled,
@@ -705,7 +647,7 @@ const bindings = [
         line-height: 1.5;
     }
     .group > div {
-        min-height: 62px;
+        min-height: 56px;
         justify-content: space-between;
     }
     .group > div + div {
@@ -730,11 +672,10 @@ const bindings = [
     .keys:has(#hotkeys:not(:checked)) > div:not(:first-child) {
         display: none;
     }
-    #general .group > div,
-    #appearance .group > div {
-        min-height: 56px;
+    #privacy .group > div {
+        min-height: 62px;
     }
-    #about:not([hidden]) {
+    #about {
         display: grid;
         place-content: center;
         justify-items: center;
@@ -864,11 +805,9 @@ const bindings = [
                 gap: 10px;
                 padding: 8px 10px;
                 border-radius: 6px;
-                font: inherit;
                 font-weight: 400;
                 white-space: normal;
                 overflow-wrap: anywhere;
-                cursor: pointer;
             }
             select :global(option:checked) {
                 background: var(--line);
@@ -916,9 +855,9 @@ const bindings = [
     #shortcuts {
         height: 100%;
     }
-    .library:not([hidden]),
-    #order:not([hidden]),
-    #add:not([hidden]) {
+    .library,
+    #order,
+    #add {
         display: flex;
         flex-direction: column;
         height: 100%;
@@ -991,7 +930,6 @@ const bindings = [
     #destination::picker(select) {
         width: 244px;
         position-area: bottom span-left;
-        justify-self: end;
     }
     #sequence .edit {
         display: flex;
@@ -1042,7 +980,6 @@ const bindings = [
         width: 100%;
         padding: 10px;
         gap: 12px;
-        justify-content: start;
         border-radius: 9px;
     }
     #list button:focus-visible {
@@ -1158,17 +1095,15 @@ const bindings = [
         height: 46px;
         justify-content: space-between;
     }
-    #custom:not([hidden]),
-    #custom:not([hidden]) ~ .options {
+    #custom {
         display: grid;
-    }
-    #custom:not([hidden]) {
         row-gap: 10px;
         margin-bottom: 10px;
     }
     @media (min-width: 840px) {
-        #custom:not([hidden]),
+        #custom,
         #custom:not([hidden]) ~ .options {
+            display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
             column-gap: 22px;
         }
@@ -1188,8 +1123,7 @@ const bindings = [
         gap: 12px;
         margin-bottom: 10px;
     }
-    #custom label:not([hidden]), .triggers label {
-        display: block;
+    #custom label, .triggers label {
         font-weight: 550;
     }
     #custom :is(input, select), .triggers input[name="key"],
@@ -1211,7 +1145,6 @@ const bindings = [
     }
     #add #alias {
         flex: 1;
-        min-width: 65px;
         width: 65px;
         border: 0;
         box-shadow: none;
@@ -1284,10 +1217,8 @@ const bindings = [
     }
     #new:hover,
     #destination:hover,
-    .primary:hover:not(:disabled) {
+    .primary:hover {
         opacity: 0.86;
-        background: var(--ink);
-        color: var(--background);
     }
     button:disabled {
         opacity: 0.5;
@@ -1299,7 +1230,7 @@ const bindings = [
     }
     .backgrounds {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px;
         margin-bottom: 12px;
     }
@@ -1320,9 +1251,7 @@ const bindings = [
             gap: 4px;
             overflow-x: auto;
         }
-        nav button,
-        nav button:not([data-group]) + [data-group],
-        nav [data-group] + button:not([data-group]) {
+        nav button {
             width: auto;
             flex: none;
             margin: 8px 0;
@@ -1332,9 +1261,6 @@ const bindings = [
         }
         #backups {
             width: auto;
-        }
-        .backgrounds {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
     }
 </style>

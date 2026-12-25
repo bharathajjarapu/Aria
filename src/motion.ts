@@ -26,8 +26,8 @@ function draw(shape: number[], panel: boolean) {
   const path = `M${left},${top} C${outer},${rise} ${inner},${bend} ${tip},${height / 2}
     C${inner},${height - bend} ${outer},${height - rise} ${left},${height - top}`
   edge.setAttribute('d', path)
-  if (surface.hidden === panel) surface.hidden = !panel
-  if (panel) target.style.translate = `${label}px -50%`
+  surface.hidden = !panel
+  target.style.translate = `${label}px -50%`
 }
 
 export function morph(next: typeof state, resize = false) {
@@ -43,7 +43,6 @@ export function morph(next: typeof state, resize = false) {
   if (state === 'active') document.documentElement.classList.remove('intro')
   cancelAnimationFrame(frame)
   main.dataset.state = state
-  target.disabled = state !== 'active'
 
   const height = innerHeight
   const center = innerWidth / 2
@@ -57,10 +56,10 @@ export function morph(next: typeof state, resize = false) {
   const line = [base, 0, base, 0, base, height * 0.3, base, 0]
   const flat = [base, 0, base, 0, base, 0, base, 0]
   const open = [base, 0, base, height * 0.4, width + base, height * 0.3, width + base, 0]
-  const forward = [...open.slice(0, 6), far + base, center - label]
+  const forward = [base, 0, base, height * 0.4, width + base, height * 0.3, far + base, center - label]
   const margin = base - height * .002
   const cover = [base, margin, far * 2 + base, margin, far + base, margin, far + base, center - label]
-  const closed = [...flat.slice(0, 7), -label * 2]
+  const closed = [base, 0, base, 0, base, 0, base, -label * 2]
 
   const top = middle - size
   const left = center - size / 2
@@ -73,8 +72,7 @@ export function morph(next: typeof state, resize = false) {
 
   const start = points
   const panel = !surface.hidden
-  let last = performance.now()
-  let elapsed = 0
+  const time = performance.now()
 
   function blend(from: number[], to: number[], progress: number) {
     return from.map((value, index) => value + (to[index] - value) * progress)
@@ -88,8 +86,7 @@ export function morph(next: typeof state, resize = false) {
   }
 
   function paint(now: number) {
-    elapsed += Math.max(0, now - last) / duration
-    last = now
+    const elapsed = Math.max(0, now - time) / duration
     if (state === 'leaving') {
       const source = panel ? start : flat
       const progress = Math.min(1, elapsed / .7)
@@ -122,10 +119,8 @@ export function morph(next: typeof state, resize = false) {
     }
     frame = requestAnimationFrame(paint)
   }
-  paint(last)
+  paint(time)
 }
 
-window.addEventListener('resize', () => {
-  morph(state, true)
-})
+window.addEventListener('resize', () => morph(state, true))
 morph('idle', true)

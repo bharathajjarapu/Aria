@@ -25,6 +25,7 @@
 :root[data-motion=off] { --duration: 0 }
 @media (prefers-reduced-motion: reduce) { :root { --duration: 0 !important } }
 * { box-sizing: border-box; scrollbar-width: none }
+[hidden] { display: none !important }
 body { margin: 0; background: var(--paper); color: var(--text); font: 800 1rem var(--font) }
 button, input, textarea { font: inherit; color: inherit; border: 0; padding: 0; background: transparent }
 button { cursor: pointer }
@@ -33,12 +34,12 @@ main { position: fixed; inset: 0; overflow: clip }
 #wave, #surface { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
 #wave { z-index: 2 }
 #outline { stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round }
-#surface { z-index: 1; clip-path: url(#mask); background: var(--brand,var(--neutral)); color: var(--label) }
+#surface { z-index: 1; clip-path: url(#mask); background: var(--brand); color: var(--label) }
 .plain { --texture: none }
-/* Step the drift at 30fps so the compositor redraws half as often */
+/* Step the drift at 30fps so the compositor redraws half as often, and stop after three loops */
 #texture {
   display: var(--texture, block); position: absolute; top: -130px; width: calc(100% + 226px); height: calc(100% + 130px);
-  fill: currentColor; opacity: .2; animation: drift 10.4s steps(312) infinite;
+  fill: currentColor; opacity: .2; animation: drift 10.4s steps(312) 3;
 }
 @keyframes drift { to { transform: translate(-225.167px,130px) } }
 .paused #texture, body:has(dialog[open]) #texture { animation-play-state: paused }
@@ -70,22 +71,17 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
 }
 #query::placeholder { color: color-mix(in srgb, var(--text) 52%,transparent) }
 [data-state=idle] #search { opacity: 0; bottom: 50%; transform: translateY(50%) }
-[data-state=idle] #query { cursor: text; min-height: 24vmin }
+[data-state=idle] #query { min-height: 24vmin }
 #results {
   position: absolute; top: calc(100% - .5lh + 8vh); width: 100%; max-height: 31vh; overflow: auto;
   display: flex; justify-content: center; flex-wrap: wrap; gap: 1.25vh 1.5vw;
   container-type: inline-size; scroll-padding-block: 24px;
 }
-@supports (animation-timeline: scroll(self)) {
-  #results:has(:nth-child(5)) {
-    animation-name: edges;
-    animation-timeline: scroll(self);
-  }
-  @keyframes edges {
-    from { mask-image: linear-gradient(black calc(100% - 36px), transparent) }
-    1%, 99% { mask-image: linear-gradient(transparent, black 28px calc(100% - 28px), transparent) }
-    to { mask-image: linear-gradient(transparent, black 36px) }
-  }
+#results:has(:nth-child(5)) { animation-name: edges; animation-timeline: scroll(self) }
+@keyframes edges {
+  from { mask-image: linear-gradient(black calc(100% - 36px), transparent) }
+  1%, 99% { mask-image: linear-gradient(transparent, black 28px calc(100% - 28px), transparent) }
+  to { mask-image: linear-gradient(transparent, black 36px) }
 }
 #results button {
   padding: .3em .58em; border-radius: .6em; font-size: clamp(16px,3cqi,37px);

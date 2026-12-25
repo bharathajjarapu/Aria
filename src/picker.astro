@@ -34,9 +34,9 @@ const panel = mode + '-picker'
     </span>
   </button>
   <div popover id={panel} aria-label={label + ' background'} role="group">
-    <div class="shade" role="slider" tabindex="0" aria-label="Color" aria-valuenow="0"
+    <div class="shade" role="slider" tabindex="0" aria-label="Color"
       aria-description="Left and right adjust saturation. Up and down adjust brightness."></div>
-    <div class="hue" role="slider" tabindex="0" aria-label="Hue" aria-valuenow="0" aria-valuemax="360"></div>
+    <div class="hue" role="slider" tabindex="0" aria-label="Hue" aria-valuemax="360"></div>
     <div class="palette">
       {colors.map(color => <button type="button" style={{background: color}} value={color} aria-label={color}></button>)}
     </div>
@@ -66,7 +66,7 @@ const panel = mode + '-picker'
   .caption { padding: 12px; border-top: 1px solid var(--line); font-size: 13px; font-weight: 550 }
   #shortcut { border-radius: 7px }
   #shortcut .caption { border: none; padding: 6px 9px; gap: 10px }
-  .dot { width: 17px; height: 17px; border-radius: 50%; background: var(--swatch, var(--neutral)); border: 1px solid var(--line) }
+  .dot { width: 17px; height: 17px; border-radius: 50%; background: var(--swatch); border: 1px solid var(--line) }
   code, input { font: 12px ui-monospace, monospace; text-transform: uppercase }
   code { margin-left: auto; color: var(--muted) }
   .caption :global(svg:last-child) { color: var(--muted) }

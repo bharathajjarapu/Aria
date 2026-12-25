@@ -6,17 +6,17 @@ const root = document.querySelector<HTMLElement>('#shortcuts')!
 const dialog = root.closest('dialog')!
 const library = root.querySelector<HTMLElement>('.library')!
 const order = root.querySelector<HTMLElement>('#order')!
-const sequence = root.querySelector<HTMLElement>('#sequence')!
+const sequence = root.querySelector('#sequence')!
 const position = root.querySelector<HTMLTemplateElement>('#position')!.content
 const destination = root.querySelector<HTMLSelectElement>('#destination')!
 const choice = root.querySelector<HTMLTemplateElement>('#choice')!.content
-const count = root.querySelector<HTMLElement>('#orderCount')!
+const count = root.querySelector('#orderCount')!
 const resetOrder = root.querySelector<HTMLButtonElement>('#resetOrder')!
 const restore = root.querySelector<HTMLSelectElement>('#restore')!
 const add = root.querySelector<HTMLButtonElement>('#new')!
 const filter = root.querySelector<HTMLInputElement>('#filter')!
 const pinned = root.querySelector<HTMLButtonElement>('#pinned')!
-const list = root.querySelector<HTMLElement>('#list')!
+const list = root.querySelector('#list')!
 const empty = list.querySelector('span')!
 const row = root.querySelector<HTMLTemplateElement>('#row')!.content
 const form = root.querySelector('form')!
@@ -26,13 +26,15 @@ const toggle = form.querySelector<HTMLButtonElement>('#toggle')!
 const resetSite = form.querySelector<HTMLButtonElement>('#resetSite')!
 const status = form.querySelector('p')!
 const preview = form.querySelector<HTMLElement>('#preview')!
-const wave = preview.querySelector<HTMLElement>('.wave')!
+const wave = preview.querySelector('.wave')!
 const alias = form.querySelector<HTMLInputElement>('#alias')!
 const group = form.querySelector('select')!
 const key = form.querySelector<HTMLInputElement>('[name=key]')!
 const title = form.querySelector<HTMLInputElement>('[name=title]')!
 const url = form.querySelector<HTMLInputElement>('[name=url]')!
 const search = form.querySelector<HTMLInputElement>('[name=search]')!
+const tone = form.elements.namedItem('tone') as RadioNodeList
+const pattern = form.elements.namedItem('pattern') as RadioNodeList
 const color = form.querySelector<HTMLButtonElement>('#shortcut')!
 const mark = form.querySelector<HTMLInputElement>('#mark')!
 const file = form.querySelector<HTMLInputElement>('#image')!
@@ -43,10 +45,6 @@ let editing: Entry | undefined
 let original = ''
 let artwork = ''
 let aliases: string[] = []
-
-function field(name: string) {
-  return form.elements.namedItem(name) as RadioNodeList
-}
 
 function type(site: Entry) {
   if (site.ai) return 'ai'
@@ -62,10 +60,7 @@ function describe(item: HTMLElement, site: Entry) {
 }
 
 function conflict(name: string, id?: string) {
-  for (const site of book.ids.values()) {
-    if (site.id !== id && site.names.includes(name)) return true
-  }
-  return false
+  return [...book.ids.values()].some(site => site.id !== id && site.names.includes(name))
 }
 
 function reorder(items: string[]) {
@@ -73,9 +68,24 @@ function reorder(items: string[]) {
   arrange()
 }
 
+// Move a destination and focus its button so it can move again.
+function move(id: string, target: string) {
+  const items = [...book.order]
+  const from = items.indexOf(id)
+  const to = items.indexOf(target)
+  items.splice(from, 1)
+  items.splice(to, 0, id)
+  reorder(items)
+  const [up, down] = sequence.querySelectorAll<HTMLButtonElement>('[data-id="' + id + '"] button')
+  if (down.disabled || (to < from && !up.disabled)) up.focus()
+  else down.focus()
+}
+
 function arrange() {
+  const { cycle } = book
   const available = book.all.filter(site => (site.search || site.ai) && !book.order.includes(site.id))
-  count.textContent = book.cycle.length === 1 ? '1 destination' : book.cycle.length + ' destinations'
+  count.textContent = cycle.length === 1 ? '1 destination' : cycle.length + ' destinations'
+  resetOrder.hidden = prefs.order.join() === defaults.order.filter(id => book.ids.has(id)).join()
   destination.length = 1
   for (const site of available) {
     const option = choice.firstElementChild!.cloneNode(true) as HTMLOptionElement
@@ -87,34 +97,9 @@ function arrange() {
   }
   destination.hidden = !available.length
 
-  function limits() {
-    resetOrder.hidden = prefs.order.join() === defaults.order.filter(id => book.ids.has(id)).join()
-    const rows = sequence.querySelectorAll('[draggable=true]')
-    rows.forEach((row, index) => {
-      const [up, down] = row.querySelectorAll('button')
-      up.toggleAttribute('disabled', index === 0)
-      down.toggleAttribute('disabled', index === rows.length - 1)
-    })
-  }
-
-  function move(item: Element, target: Element) {
-    const items = [...book.order]
-    const from = items.indexOf(item.getAttribute('data-id')!)
-    const to = items.indexOf(target.getAttribute('data-id')!)
-    const [id] = items.splice(from, 1)
-    items.splice(to, 0, id)
-    save({ order: items })
-    if (from < to) target.after(item)
-    else target.before(item)
-    limits()
-    const [up, down] = item.querySelectorAll('button')
-    if (down.disabled || (to < from && !up.disabled)) up.focus()
-    else down.focus()
-  }
-
-  let dragging: HTMLElement | undefined
+  let dragging = ''
   sequence.replaceChildren()
-  book.cycle.forEach(site => {
+  cycle.forEach((site, index) => {
     const item = position.firstElementChild!.cloneNode(true) as HTMLElement
     describe(item, site)
     sequence.append(item)
@@ -124,29 +109,35 @@ function arrange() {
     up.ariaLabel = 'Move ' + site.name + ' up'
     down.ariaLabel = 'Move ' + site.name + ' down'
     exclude.ariaLabel = 'Exclude ' + site.name
-    up.onclick = () => move(item, item.previousElementSibling!)
-    down.onclick = () => move(item, item.nextElementSibling!)
+    up.disabled = index === 1
+    down.disabled = index === cycle.length - 1
+    up.onclick = () => move(site.id, cycle[index - 1].id)
+    down.onclick = () => move(site.id, cycle[index + 1].id)
     exclude.onclick = () => {
       reorder(book.order.filter(id => id !== site.id))
       destination.focus()
     }
     item.draggable = true
-    item.ondragstart = () => { dragging = item }
-    item.ondragend = () => { dragging = undefined }
+    item.ondragstart = () => { dragging = site.id }
+    item.ondragend = () => { dragging = '' }
     item.ondragover = event => {
-      if (!dragging || dragging === item) return
+      if (!dragging || dragging === site.id) return
       event.preventDefault()
       item.classList.add('drop')
     }
     item.ondragleave = () => item.classList.remove('drop')
     item.ondrop = event => {
       event.preventDefault()
-      item.classList.remove('drop')
-      if (dragging) move(dragging, item)
-      dragging = undefined
+      if (dragging) move(dragging, site.id)
     }
   })
-  limits()
+}
+
+// Firefox picks an option on key presses while a menu is closed, so open it instead.
+for (const menu of [destination, restore]) menu.onkeydown = event => {
+  if (event.ctrlKey || event.metaKey || !/^(Arrow|Home|End|Page|.$)/.test(event.key) || menu.matches(':open')) return
+  event.preventDefault()
+  menu.showPicker()
 }
 
 resetOrder.onclick = () => reorder(defaults.order)
@@ -186,7 +177,7 @@ export function refresh() {
     const button = row.firstElementChild!.cloneNode(true) as HTMLButtonElement
     button.dataset.id = site.id
     const off = prefs.disabled.includes(site.id)
-    button.setAttribute('aria-label', 'Edit ' + site.name + (off ? ', disabled' : ''))
+    button.ariaLabel = 'Edit ' + site.name + (off ? ', disabled' : '')
     describe(button, site)
     if (off) {
       button.classList.add('off')
@@ -203,14 +194,12 @@ export function refresh() {
 function narrow() {
   const text = filter.value.trim().toLowerCase().replace(/^!/, '')
   const only = pinned.ariaPressed === 'true'
-  let found = false
   for (const button of list.querySelectorAll('button')) {
     const site = book.ids.get(button.dataset.id!)!
     const matches = site.name.toLowerCase().includes(text) || site.names.some(name => name.includes(text))
     button.hidden = !matches || (only && !prefs.pins.includes(site.id))
-    if (!button.hidden) found = true
   }
-  empty.hidden = found
+  empty.hidden = !!list.querySelector('button:not([hidden])')
 }
 
 function editor(site?: Entry) {
@@ -221,14 +210,13 @@ function editor(site?: Entry) {
   form.hidden = false
   form.querySelector<HTMLElement>('.detail')!.scrollTop = 0
   form.querySelector('.identity b')!.textContent = site?.name ?? 'New shortcut'
-  pin.hidden = !site
+  pin.hidden = toggle.hidden = remove.hidden = !site
   if (site) {
-    pin.setAttribute('aria-label', 'Pin ' + site.name)
+    pin.ariaLabel = 'Pin ' + site.name
     showPin(prefs.pins.includes(site.id))
+    toggle.textContent = prefs.disabled.includes(site.id) ? 'Enable' : 'Disable'
   }
-  toggle.hidden = remove.hidden = !site
-  if (site) toggle.textContent = prefs.disabled.includes(site.id) ? 'Enable' : 'Disable'
-  resetSite.hidden = !builtin || JSON.stringify(prefs.bindings[builtin.id]) === JSON.stringify(defaults.bindings[builtin.id])
+  resetSite.hidden = !builtin || !prefs.bindings[builtin.id]
   form.querySelector<HTMLElement>('#custom')!.hidden = !!builtin
   group.value = category
   title.value = site?.name ?? ''
@@ -236,8 +224,8 @@ function editor(site?: Entry) {
   search.value = site?.search ?? ''
   key.value = site?.key ?? ''
   setIcon(site?.icon === builtin?.icon ? '' : site?.icon)
-  if (site?.tone) field('tone').value = site.tone
-  if (site?.pattern != null) field('pattern').value = site.pattern ? 'on' : 'off'
+  if (site?.tone) tone.value = site.tone
+  if (site?.pattern != null) pattern.value = site.pattern ? 'on' : 'off'
   color.dataset.default = builtin?.color ?? ''
   color.value = site?.color ?? ''
   color.dispatchEvent(new Event('change'))
@@ -256,7 +244,7 @@ function chips() {
     const chip = document.createElement('button')
     chip.type = 'button'
     chip.textContent = name + ' ×'
-    chip.setAttribute('aria-label', 'Remove ' + name)
+    chip.ariaLabel = 'Remove ' + name
     chip.onclick = () => {
       aliases = aliases.filter(value => value !== name)
       chips()
@@ -309,7 +297,6 @@ function write() {
 mark.addEventListener('compositionend', write)
 upload.onclick = () => file.click()
 
-// Keep the original vector instead of expanding it into a bitmap.
 file.onchange = async () => {
   const selected = file.files?.[0]
   if (!selected) return
@@ -327,10 +314,8 @@ file.onchange = async () => {
 
 function options(): Binding {
   const values: Binding = { key: key.value.toLowerCase(), aliases }
-  const pattern = field('pattern').value
-  if (pattern) values.pattern = pattern === 'on'
-  const tone = field('tone').value
-  if (tone) values.tone = tone
+  if (pattern.value) values.pattern = pattern.value === 'on'
+  if (tone.value) values.tone = tone.value
   if (artwork) values.icon = artwork
   if (color.value) values.color = color.value
   return values
@@ -355,26 +340,23 @@ function draw(target?: EventTarget | null) {
   preview.querySelector('b')!.textContent = bot ? 'Explain AI' : editing?.id === 'yt' ? 'Lofi beats' : 'Northern lights'
 }
 
-function change(next?: Site) {
-  if (next && !next.engine && lastEngine()) return
+// Add or replace a custom shortcut and carry a new key over to other settings.
+function change(next: Site) {
+  if (!next.engine && lastEngine()) return
   const id = editing?.id
   const custom = [...prefs.custom]
   const index = custom.findIndex(site => site.key === editing?.key)
-  if (index < 0 && next) custom.unshift(next)
-  else if (next) custom[index] = next
-  else if (index >= 0) custom.splice(index, 1)
-  const replacement = next ? 'custom:' + next.key : ''
-  const rename = (value: string) => value === id ? replacement : value
+  if (index < 0) custom.unshift(next)
+  else custom[index] = next
+  const rename = (value: string) => value === id ? 'custom:' + next.key : value
   save({ custom, engine: rename(prefs.engine), assistant: rename(prefs.assistant),
     pins: prefs.pins.map(rename), disabled: prefs.disabled.map(rename), order: prefs.order.map(rename) })
-  if (next) {
-    if (category !== group.value) {
-      dialog.querySelector<HTMLButtonElement>('[data-group="' + group.value + '"]')!.click()
-      return
-    }
-    pinned.ariaPressed = 'false'
-    filter.value = ''
+  if (category !== group.value) {
+    dialog.querySelector<HTMLButtonElement>('[data-group="' + group.value + '"]')!.click()
+    return
   }
+  pinned.ariaPressed = 'false'
+  filter.value = ''
   refresh()
 }
 
@@ -412,23 +394,17 @@ toggle.onclick = () => {
   save({ disabled: disabled ? prefs.disabled.filter(value => value !== id) : [...prefs.disabled, id] })
   toggle.textContent = disabled ? 'Disable' : 'Enable'
 }
-function resetBinding(id: string) {
-  const bindings = { ...prefs.bindings }
-  if (defaults.bindings[id]) bindings[id] = defaults.bindings[id]
-  else delete bindings[id]
-  return bindings
-}
-
 remove.onclick = () => {
   if (!editing || lastEngine() || !confirm('Delete ' + editing.name + '?')) return
-  if (!standard.ids.has(editing.id)) return change()
-  const bindings = { ...prefs.bindings }
-  delete bindings[editing.id]
-  save({ bindings, deleted: [...prefs.deleted, editing.id] })
+  const { id, key } = editing
+  save(standard.ids.has(id)
+    ? { deleted: [...new Set([...prefs.deleted, id])] }
+    : { custom: prefs.custom.filter(site => site.key !== key), disabled: prefs.disabled.filter(value => value !== id) })
   refresh()
 }
 restore.onchange = () => {
-  save({ bindings: resetBinding(restore.value), deleted: prefs.deleted.filter(id => id !== restore.value) })
+  const id = restore.value
+  save({ bindings: { ...prefs.bindings, [id]: undefined }, deleted: prefs.deleted.filter(value => value !== id) })
   refresh()
 }
 resetSite.onclick = () => {
@@ -438,7 +414,7 @@ resetSite.onclick = () => {
     status.textContent = 'Free up “' + taken + '” before restoring.'
     return
   }
-  save({ bindings: resetBinding(site.id) })
+  save({ bindings: { ...prefs.bindings, [site.id]: undefined } })
   refresh()
 }
 alias.onkeydown = event => {

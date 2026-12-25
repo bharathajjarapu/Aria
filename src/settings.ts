@@ -1,5 +1,5 @@
 import './picker'
-import { backup, book, initial, prefs, restore, save, sync } from './preferences'
+import { backup, book, initial, prefs, restore, save } from './preferences'
 
 const dialog = document.querySelector<HTMLDialogElement>('#settings')!
 const tabs = dialog.querySelectorAll<HTMLButtonElement>('nav button')
@@ -8,16 +8,14 @@ const title = dialog.querySelector('h1')!
 const article = dialog.querySelector('article')!
 const clear = dialog.querySelector<HTMLButtonElement>('#clear')!
 const file = dialog.querySelector<HTMLInputElement>('#file')!
-const notice = dialog.querySelector<HTMLElement>('#notice')!
+const notice = dialog.querySelector('#notice')!
 const shortcuts = dialog.querySelector<HTMLElement>('#shortcuts')!
 const reset = dialog.querySelector<HTMLTemplateElement>('#reset')!.content
 const fields = dialog.querySelectorAll<HTMLInputElement | HTMLSelectElement>('.group select, [role=switch]')
-let listed: typeof book | undefined
 
-const firefox = import.meta.env.MODE === 'extension' && location.protocol === 'moz-extension:'
 const access = {
   origins: ['https://suggestqueries.google.com/*'],
-  ...(firefox && { data_collection: ['searchTerms'] }),
+  ...(location.protocol === 'moz-extension:' && { data_collection: ['searchTerms'] }),
 }
 declare const chrome: {
   permissions: {
@@ -27,15 +25,13 @@ declare const chrome: {
     onRemoved: { addListener(listener: () => void): void }
   }
 }
-
-declare const browser: typeof chrome
-const permissions = import.meta.env.MODE === 'extension' ? (firefox ? browser : chrome).permissions : undefined
+const permissions = import.meta.env.MODE === 'extension' ? chrome.permissions : undefined
 
 if (permissions) {
   // Keep suggestions and Google access in step after an import or a browser change.
   const check = async () => {
     if (await permissions.contains(access) === prefs.remote) return
-    if (!prefs.remote) return void permissions.remove(access)
+    if (!prefs.remote) return permissions.remove(access)
     save({ remote: false })
     update()
   }
@@ -59,22 +55,18 @@ function refresh() {
   for (const field of fields) {
     const name = field.name as keyof typeof prefs
     if (field instanceof HTMLInputElement) field.checked = !!prefs[name]
-    else {
-      const choices = name === 'engine' ? book.web : name === 'assistant' ? book.bots : null
-      if (choices && listed !== book) {
-        field.options.length = 0
-        field.disabled = !choices.length
-        if (field.disabled) field.add(new Option('None enabled', ''))
-        else field.append(...choices.map(site => new Option(site.name, site.id)))
-      }
-      field.value = name === 'engine' ? book.engine.id
-        : name === 'assistant' ? book.assistant?.id ?? '' : String(prefs[name])
-    }
+    else if (name === 'engine' || name === 'assistant') {
+      const choices = name === 'engine' ? book.web : book.bots
+      field.options.length = 0
+      field.disabled = !choices.length
+      if (field.disabled) field.add(new Option('None enabled', ''))
+      else field.append(...choices.map(site => new Option(site.name, site.id)))
+      field.value = book[name]?.id ?? ''
+    } else field.value = String(prefs[name])
     const reset = field.parentElement!.querySelector<HTMLButtonElement>('.reset')!
     reset.hidden = prefs[name] === initial[name] ||
       (field instanceof HTMLSelectElement && !field.querySelector(`option[value="${initial[name]}"]`))
   }
-  listed = book
 }
 
 for (const field of fields) {
@@ -88,11 +80,11 @@ for (const field of fields) {
   }
   field.onchange = () => change(field instanceof HTMLInputElement ? field.checked : field.value)
 
-  // Only ask for Google access when suggestions are switched on.
   async function change(value: typeof initial[typeof name]) {
+    // Only ask for Google access when suggestions are switched on.
     if (permissions && name === 'remote') {
       if (value) value = await permissions.request(access).catch(() => false)
-      else void permissions.remove(access)
+      else permissions.remove(access)
     }
     save({ [name]: value })
     refresh()
@@ -107,10 +99,7 @@ dialog.querySelector<HTMLButtonElement>('#export')!.onclick = () => {
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
-dialog.querySelector<HTMLButtonElement>('#import')!.onclick = () => {
-  notice.textContent = ''
-  file.click()
-}
+dialog.querySelector<HTMLButtonElement>('#import')!.onclick = () => file.click()
 file.onchange = async () => {
   const selected = file.files?.[0]
   if (!selected) return
@@ -149,8 +138,7 @@ document.querySelector<HTMLButtonElement>('#mode')!.onclick = () => {
 }
 document.querySelector<HTMLButtonElement>('#gear')!.onclick = () => {
   notice.textContent = ''
-  sync()
   refresh()
   dialog.showModal()
-  if (shortcuts.hidden) void import('./shortcuts')
+  import('./shortcuts')
 }

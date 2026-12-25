@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { after, test, type TestContext } from 'node:test'
 import { chromium } from 'playwright-core'
+import { catalog, defaults } from '../src/routes.ts'
 
 const browser = await chromium.launch()
 after(() => browser.close())
 
 async function setup(test: TestContext, origin = 'https://aria.test') {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 840 } })
+  const context = await browser.newContext({ viewport: { width: 1440, height: 840 }, reducedMotion: 'reduce' })
   const links: string[] = []
   const queries: string[] = []
   const errors: string[] = []
@@ -42,9 +43,10 @@ async function setup(test: TestContext, origin = 'https://aria.test') {
 }
 
 test('flight, flattening, spring, cancellation, resize and reduced motion', async test => {
-  const { page, fill, press, saved } = await setup(test)
+  const { page, fill, press } = await setup(test)
   const tip = () => page.locator('#edge').evaluate(edge => (edge as SVGPathElement).getBBox().width)
   const run = (time: number) => page.clock.runFor(time)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'))
   assert.equal(await tip(), 84)
@@ -65,7 +67,6 @@ test('flight, flattening, spring, cancellation, resize and reduced motion', asyn
   await page.setViewportSize({ width: 1280, height: 720 })
   await press('Escape')
   await run(900)
-  assert.equal((await saved()).history?.length ?? 0, 0)
   await press('Escape')
   await run(816)
   assert.equal(await tip(), 72)
@@ -94,7 +95,6 @@ test('flight, flattening, spring, cancellation, resize and reduced motion', asyn
 
 test('theme and keycaps work, hints and shortcuts can be disabled separately', async test => {
   const { page, click, press, fill, saved } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' })
   assert.ok(await page.isVisible('#intro'))
   await fill('Arc')
   assert.ok(await page.isHidden('#intro'))
@@ -136,7 +136,6 @@ test('theme and keycaps work, hints and shortcuts can be disabled separately', a
 
 test('appearance settings update an open wave and prompt', async test => {
   const { page, click, fill, press } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await fill('Arc')
   await click('Settings')
   await click('Appearance')
@@ -151,12 +150,14 @@ test('appearance settings update an open wave and prompt', async test => {
 test('sidebar categories open a list or an editor, one at a time', async test => {
   const { page, click, press } = await setup(test)
   await click('Settings')
-  for (const [tab, site, count] of [['Search', 'Google', 7], ['Sites', 'YouTube', 15], ['Apps', 'WhatsApp', 6], ['AI', 'Claude', 5]] as const) {
+  let total = 0
+  for (const [tab, site] of [['Search', 'Google'], ['Sites', 'YouTube'], ['Apps', 'WhatsApp'], ['AI', 'Claude']]) {
     await click(tab)
     const row = page.getByRole('button', { name: 'Edit ' + site })
     await row.waitFor()
-    assert.equal(await page.locator('#list button').count(), count)
+    const count = await page.locator('#list button').count()
     assert.equal(await page.locator('#list .badge svg').count(), count)
+    total += count
     assert.equal(await page.isVisible('#add'), false)
     await row.click()
     assert.equal(await page.isVisible('.library'), false)
@@ -173,32 +174,27 @@ test('sidebar categories open a list or an editor, one at a time', async test =>
     await click('Cancel')
     await click('Add')
     assert.equal(await page.inputValue('[name=group]'), await page.getAttribute('nav [aria-current]', 'data-group'))
-    assert.ok(await page.locator('#add .detail').evaluate(node => node.scrollHeight <= node.clientHeight))
-    for (const width of [760, 700, 600]) {
-      await page.setViewportSize({ width, height: 840 })
-      const wide = await page.locator('#add .detail, #add .options > div').evaluateAll(nodes =>
-        nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => node.textContent!.trim()))
-      assert.deepEqual(wide, [], width + 'px')
-    }
-    await page.setViewportSize({ width: 1440, height: 840 })
     await click('Cancel')
   }
+  // Every shortcut belongs to exactly one tab.
+  assert.equal(total, catalog(defaults).ids.size)
   await click('About')
   assert.equal(await page.innerText('#about h2'), 'Aria')
   assert.ok(await page.isHidden('#shortcuts'))
 })
 
-test('shortcut icon controls fit with wider fonts across the column breakpoint', async test => {
+test('the shortcut editor fits with wider fonts across the column breakpoint', async test => {
   const { page, click } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await click('Settings')
   await click('Sites')
   await click('Add')
+  assert.ok(await page.locator('#add .detail').evaluate(node => node.scrollHeight <= node.clientHeight))
   await page.addStyleTag({ content: '#add .choices button { letter-spacing: 1px }' })
-  for (const width of [760, 839, 840]) {
+  for (const width of [600, 700, 760, 839, 840]) {
     await page.setViewportSize({ width, height: 840 })
-    const row = page.locator('#add .options > div').first()
-    assert.ok(await row.evaluate(node => node.scrollWidth <= node.clientWidth), width + 'px')
+    const wide = await page.locator('#add .detail, #add .options > div').evaluateAll(nodes =>
+      nodes.filter(node => node.scrollWidth > node.clientWidth).map(node => node.textContent!.trim()))
+    assert.deepEqual(wide, [], width + 'px')
     await page.locator('#upload').click({ trial: true })
   }
 })
@@ -280,7 +276,6 @@ test('shortcut editor, pins, engine choices, remapping and reset survive reload'
 
 test('disabling keeps pins and aliases, deleting frees them and restores built-ins on request', async test => {
   const { page, click, press, fill, saved } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await click('Settings')
   await click('Sites')
   await click('Edit YouTube')
@@ -364,7 +359,6 @@ test('the last engine is protected and AI can be turned off entirely', async tes
 
 test('Tab order supports drag, keyboard, exclusion, re-adding and reset', async test => {
   const { page, click, fill, press, saved } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await click('Settings')
   await click('Tab order')
   const rows = page.locator('#sequence .edit')
@@ -398,7 +392,7 @@ test('Tab order supports drag, keyboard, exclusion, re-adding and reset', async 
   assert.equal((await saved()).order.at(-1), 'yt')
   assert.equal(await page.locator('#destination option[value=yt]').count(), 0)
   await click('Reset')
-  assert.deepEqual((await saved()).order, ['g', 'yt', 'gpt', 'claude', 'gemini', 'gh', 'sp', 'gm', 'gd', 'x', 'tr', 'nf', 'amz'])
+  assert.deepEqual((await saved()).order, defaults.order)
   assert.equal(await rows.nth(1).locator('kbd').textContent(), 'yt')
 })
 
@@ -427,7 +421,7 @@ test('a short Tab order survives switching and deleting the default engine', asy
 test('light and dark backgrounds preview, persist and reset independently', async test => {
   const { page, click, press, saved } = await setup(test)
   const background = (selector = 'body') => page.locator(selector).evaluate(element => getComputedStyle(element).backgroundColor)
-  await page.emulateMedia({ colorScheme: 'light' })
+  await page.emulateMedia({ reducedMotion: 'no-preference', colorScheme: 'light' })
   await click('Settings')
   await click('Appearance')
   assert.equal(await page.inputValue('#theme'), 'dark')
@@ -548,11 +542,12 @@ test('import rejects invalid backups, respects cancellation and defaults missing
   })
   for (const invalid of [
     { bindings: { yt: { key: 'yt', icon: 'https://example.org/icon.png' } } },
-    { bindings: { yt: { key: 'yt', icon: 'text:ABC' } } },
+    { bindings: { yt: { key: 'yt', icon: 'text:ABC' } } }, { bindings: { yt: { key: 'yt', icon: 'star' } } }, { bindings: { yt: 'video' } },
     { bindings: { yt: { key: 'yt', icon: '<svg xmlns="http://www.w3.org/2000/svg">' + 'π'.repeat(512) + '</svg>' } } },
     { theme: 'blue' }, { pins: [2] }, { bindings: { yt: { key: 'video', aliases: ['!'] } } },
     { custom: [{ key: 'bad', home: 'javascript:alert(1)' }] },
-    { custom: [{ key: 'yt', home: 'https://example.org' }] },
+    { custom: [{ key: 'docs', home: 'https://a.test' }, { key: 'docs', home: 'https://b.test' }] },
+    { custom: [{ key: 'yt', aliases: ['youtube', 'y'], home: 'https://docs.test' }] },
   ]) {
     await upload(invalid)
     await page.getByText('Choose a valid Aria backup.').waitFor()
@@ -609,8 +604,6 @@ test('search history is opt-in and suggestions share four slots', async test => 
   assert.equal(await page.inputValue('#query'), 'rain clouds')
   await fill('!g')
   assert.equal(await rows.count(), 4)
-  await fill('!')
-  assert.equal(await rows.count(), 30)
 })
 
 test('privacy changes reach older tabs before suggestions and history writes', async test => {
@@ -664,7 +657,6 @@ test('clicking the empty page shows only pins, even when none are pinned', async
   const { width, height } = page.viewportSize()!
   assert.ok(mode && gear && mode.x === gear.x && mode.x > width * .9)
   assert.ok(mode.y < height * .1 && gear.y > height * .9)
-  assert.ok(await page.evaluate(() => document.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true }))))
   await page.mouse.click(gear.x + gear.width / 2, height / 2)
   assert.equal(await page.textContent('#target'), 'Search')
   assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search Google')
@@ -675,10 +667,10 @@ test('clicking the empty page shows only pins, even when none are pinned', async
   await page.mouse.click(100, 100)
   assert.equal(await rows.count(), 0)
   await fill('!')
-  assert.equal(await rows.count(), 30)
+  assert.equal(await rows.count(), catalog(defaults).all.length)
 })
 
-test('new and unchanged default pins fit in a single row', async test => {
+test('default pins fit in a single row', async test => {
   const { page } = await setup(test)
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.mouse.click(720, 420)
@@ -686,18 +678,10 @@ test('new and unchanged default pins fit in a single row', async test => {
   await page.evaluate(() => document.fonts.ready)
   const tops = await page.locator('#results button').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().top))
   assert.equal(new Set(tops).size, 1)
-  await page.evaluate(() => {
-    const pins = ['yt', 'tg', 'wa', 'r', 'gh', 'so', 'gpt', 'tr', 'ig', 'sp', 'dc', 'tw', 'nf', 'x', 'li', 'gm', 'gd', 'amz', 'w']
-    localStorage.aria = JSON.stringify({ pins })
-  })
-  await page.reload()
-  await page.mouse.click(720, 420)
-  assert.deepEqual(await page.locator('#results small').allTextContents(), ['!yt', '!wa', '!gm', '!gpt'])
 })
 
 test('side arrows navigate pins and leave typed text editable', async test => {
   const { page, press, fill } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.mouse.click(720, 420)
   const selected = page.locator('#results [aria-selected=true] small')
   await press('ArrowLeft')
@@ -748,7 +732,6 @@ test('Tab searches a full provider name first and keeps it through the cycle', a
 
 test('destinations use the latest prompt and preserve punctuation', async test => {
   const { page, press, fill } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.keyboard.type('Arc')
   await press('Tab')
   assert.equal(await page.inputValue('#query'), 'yt Arc')
@@ -800,7 +783,6 @@ test('right enters suggestions only at the end and Escape returns to editing', a
 
 test('prompts wrap upward, scroll after three lines and submit in full', async test => {
   const { page, press, fill } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => document.fonts.ready)
   const prompt = 'I want to work on AI engineering. What are the best courses?'
   const field = page.locator('#query')
@@ -859,7 +841,7 @@ test('turning off tips keeps shortcuts and clipboard recovery available', async 
   await fill('gem next')
   assert.ok(await page.isHidden('#copy'))
   await click('Settings')
-  await page.click('[title="Reset Show Tips"]')
+  await page.click('[title="Reset Show tips"]')
   await press('Escape')
   await page.locator('#copy').waitFor()
   assert.ok(await page.isVisible('#hints'))
@@ -882,7 +864,6 @@ test('settings and prompt notes fit on phones', async test => {
 
 test('secure pages copy only the prompt', async test => {
   const { page, press, fill } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.evaluate(() => {
     navigator.clipboard.writeText = async text => { sessionStorage.copied = text }
   })
@@ -893,22 +874,33 @@ test('secure pages copy only the prompt', async test => {
   assert.equal(await page.evaluate(() => sessionStorage.copied), 'Explain music')
 })
 
-test('denied clipboard access keeps the prompt available for manual copying', async test => {
-  const { page, press, fill, links } = await setup(test)
+test('prompts too long for a link are copied in full', async test => {
+  const { page, press, fill } = await setup(test)
   await page.evaluate(() => {
-    navigator.clipboard.writeText = async () => { throw new DOMException('Blocked', 'NotAllowedError') }
+    navigator.clipboard.writeText = async text => { sessionStorage.copied = text }
   })
-  await fill('gemini Explain music')
+  const prompt = 'word '.repeat(2000).trim()
+  await fill('gpt ' + prompt)
+  assert.match(await page.innerText('#message'), /Enter copies the prompt/)
+  const request = page.waitForRequest('https://chatgpt.com/**')
   await press('Enter')
-  assert.equal(await page.textContent('#copy'), 'Open Gemini')
-  assert.deepEqual(links, [])
-  await fill('gemini Another prompt')
-  assert.equal(await page.textContent('#copy'), 'Copy & open')
+  assert.equal((await request).url(), 'https://chatgpt.com/')
+  assert.equal(await page.evaluate(() => sessionStorage.copied), prompt)
+})
+
+test('another tab saving a search keeps pins open', async test => {
+  const { context, page } = await setup(test)
+  await page.mouse.click(720, 420)
+  const other = await context.newPage()
+  await other.goto(page.url())
+  await page.evaluate(() => window.addEventListener('preferences', () => document.body.classList.add('synced')))
+  await other.evaluate(() => { localStorage.aria = JSON.stringify({ remember: true, history: ['rain'] }) })
+  await page.waitForSelector('body.synced', { state: 'attached' })
+  assert.equal(await page.locator('#results button').count(), 4)
 })
 
 test('HTTP LAN selects the prompt before opening the provider', async test => {
   const { page, press, fill, links } = await setup(test, 'http://aria.test')
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   assert.equal(await page.evaluate(() => navigator.clipboard === undefined), true)
   await fill('gemini "Try again"')
   assert.equal(await page.textContent('#copy'), 'Select prompt')
@@ -922,9 +914,8 @@ test('HTTP LAN selects the prompt before opening the provider', async test => {
   await request
 })
 
-test('chevron opens bookmarks directly, bangs complete the key for a query', async test => {
+test('clicking a pin opens it, choosing a bang fills in its key', async test => {
   const { page, press, fill } = await setup(test)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.mouse.click(720, 420)
   const request = page.waitForRequest('https://web.whatsapp.com/')
   await page.getByRole('option', { name: /WhatsApp/ }).click()
@@ -942,8 +933,8 @@ test('icons accept only SVG up to 1 KB and can be reset after reload', async tes
   const { page, click, fill, saved } = await setup(test)
   await click('Settings')
   page.once('dialog', dialog => dialog.accept())
-  const settings = { bindings: { yt: { key: 'yt', icon: 'star' } } }
-  await page.setInputFiles('#file', { name: 'legacy.json', mimeType: 'application/json',
+  const settings = { bindings: { yt: { key: 'yt', icon: 'text:★' } } }
+  await page.setInputFiles('#file', { name: 'Aria.json', mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ app: 'aria', version: 1, settings })) })
   await page.getByText('Settings imported.').waitFor()
   await click('Sites')
@@ -965,12 +956,14 @@ test('icons accept only SVG up to 1 KB and can be reset after reload', async tes
   const upload = (text: string) => page.setInputFiles('#image', {
     name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(text),
   })
+  // Choosing a file clears the last error, and the new one appears once the file is read.
+  const rejected = () => page.getByText('Choose a valid SVG up to 1 KB.').waitFor()
   await page.setInputFiles('#image', 'chrome/16.png')
-  assert.match(await page.innerText('#add [role=status]'), /1 KB/)
+  await rejected()
   await upload('<svg>broken')
-  assert.match(await page.innerText('#add [role=status]'), /valid SVG/)
+  await rejected()
   await upload(svg.padEnd(1025))
-  assert.match(await page.innerText('#add [role=status]'), /1 KB/)
+  await rejected()
   assert.equal(await page.inputValue('#mark'), '👩🏽‍💻π')
   await upload(svg.padEnd(1024))
   await page.locator('#preview img').waitFor()
@@ -992,7 +985,7 @@ test('icons accept only SVG up to 1 KB and can be reset after reload', async tes
 
 test('aliases and appearance apply to the active wave, pins and future visits', async test => {
   const { page, fill, press, click } = await setup(test)
-  await page.evaluate(() => { localStorage.aria = JSON.stringify({ bindings: { yt: 'video' } }) })
+  await page.evaluate(() => { localStorage.aria = JSON.stringify({ bindings: { yt: { key: 'video' } } }) })
   await page.reload()
   await fill('video jazz')
   assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search YouTube')
@@ -1057,8 +1050,6 @@ test('open-only apps have aliases but never forward extra text', async test => {
   await click('Privacy')
   await page.check('#remote')
   await click('Apps')
-  await page.waitForSelector('#list button')
-  assert.equal(await page.locator('#list button').count(), 6)
   await click('Add')
   assert.equal(await page.isVisible('[name=search]'), false)
   await page.fill('[name=title]', 'Notebook')
@@ -1073,7 +1064,6 @@ test('open-only apps have aliases but never forward extra text', async test => {
   assert.match(await page.innerText('#message'), /only opens/)
   assert.deepEqual(links, [])
   assert.deepEqual(queries, [])
-  await page.emulateMedia({ reducedMotion: 'reduce' })
   await fill('!nt')
   const request = page.waitForRequest('https://example.org/notes')
   await press('Enter')

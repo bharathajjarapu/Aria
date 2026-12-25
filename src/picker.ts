@@ -79,21 +79,19 @@ for (const root of document.querySelectorAll<HTMLElement>('.picker')) {
       choose('#' + channel(5) + channel(3) + channel(1), true)
     }
 
-    slider.onpointerdown = event => {
-      if (event.button || !event.isPrimary) return
+    function drag(event: PointerEvent) {
+      if (!event.isPrimary || !slider.hasPointerCapture(event.pointerId)) return
       const box = slider.getBoundingClientRect()
+      move((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height)
+    }
+
+    slider.onpointerdown = event => {
+      if (event.button) return
       slider.setPointerCapture(event.pointerId)
-      const drag = (point: PointerEvent) => {
-        if (point.pointerId !== event.pointerId) return
-        move((point.clientX - box.left) / box.width, (point.clientY - box.top) / box.height)
-      }
-      slider.onpointermove = drag
       drag(event)
     }
-    slider.onlostpointercapture = () => {
-      slider.onpointermove = null
-      commit()
-    }
+    slider.onpointermove = drag
+    slider.onlostpointercapture = commit
     slider.onkeydown = event => {
       const { key } = event
       const step = event.shiftKey ? .1 : .01
@@ -105,11 +103,8 @@ for (const root of document.querySelectorAll<HTMLElement>('.picker')) {
       else if (!horizontal && !vertical) return
       event.preventDefault()
       move(left, 1 - brightness - vertical)
+      commit()
     }
-    slider.onkeyup = commit
-  }
-  panel.onbeforetoggle = event => {
-    if (event.newState === 'closed') commit()
   }
   for (const button of colors) button.onclick = () => choose(button.value)
   reset.onclick = () => choose(fallback())

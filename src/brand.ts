@@ -9,7 +9,7 @@ export function letters(text: string) {
 
 // Check the SVG root and UTF-8 size for both uploads and backups.
 export function isSvg(text: string) {
-  if (!text.startsWith('<') || text.length > 1024 || new TextEncoder().encode(text).length > 1024) return false
+  if (!text.startsWith('<') || new TextEncoder().encode(text).length > 1024) return false
   return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement instanceof SVGSVGElement
 }
 
@@ -20,15 +20,14 @@ export function icon(site: Site) {
     label.textContent = site.icon.slice(5)
     return label
   }
-  // Render uploads as images, never as inline markup. Older icons are PNGs.
-  if (site.icon?.startsWith('<') || site.icon?.startsWith('data:image/png;base64,')) {
+  // Render uploads as images, never as inline markup.
+  if (site.icon?.startsWith('<')) {
     const image = new Image()
     image.alt = ''
-    image.src = site.icon.startsWith('<') ? 'data:image/svg+xml,' + encodeURIComponent(site.icon) : site.icon
+    image.src = 'data:image/svg+xml,' + encodeURIComponent(site.icon)
     return image
   }
-  const mark = site.icon && icons.getElementById(site.icon)?.firstElementChild
-  return mark ? mark.cloneNode(true) : [...site.name][0].toUpperCase()
+  return icons.getElementById(site.icon ?? '')?.firstElementChild?.cloneNode(true) ?? [...site.name][0].toUpperCase()
 }
 
 // Choose dark or light text for a background color.

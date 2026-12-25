@@ -8,6 +8,7 @@ export type Binding = {
 }
 
 export type Site = Binding & {
+  id?: string
   name: string
   home: string
   search?: string
@@ -27,14 +28,14 @@ const engines: Site[] = [
 ].map(site => ({ ...site, engine: true }))
 
 const assistants: Site[] = [
-  { name: 'ChatGPT', key: 'gpt', aliases: ['cgpt'], home: 'https://chatgpt.com', search: '/?q=', color: '#75d6b9' },
-  { name: 'Claude', key: 'claude', home: 'https://claude.ai', search: '/new?q=', color: '#ea9775' },
-  { name: 'Perplexity', key: 'p', aliases: ['pplx'], home: 'https://www.perplexity.ai', search: '/search?q=', color: '#7acdd0' },
-  { name: 'Gemini', key: 'gemini', home: 'https://gemini.google.com/app', color: '#9ebeff' },
+  { name: 'ChatGPT', key: 'gpt', aliases: ['cgpt', 'chat'], home: 'https://chatgpt.com', search: '/?q=', color: '#75d6b9' },
+  { name: 'Claude', id: 'claude', key: 'cd', home: 'https://claude.ai', search: '/new?q=', color: '#ea9775' },
+  { name: 'Perplexity', id: 'p', key: 'pplx', home: 'https://www.perplexity.ai', search: '/search?q=', color: '#7acdd0' },
+  { name: 'Gemini', id: 'gemini', key: 'gem', home: 'https://gemini.google.com/app', color: '#9ebeff' },
   { name: 'Grok', key: 'grok', home: 'https://grok.com', search: '/?q=', color: '#b6bdc8' },
 ].map(site => ({ ...site, ai: true }))
 
-export const sites: Site[] = [
+export const sites = [
   { name: 'YouTube', key: 'yt', aliases: ['y'], home: 'https://www.youtube.com', search: '/results?search_query=', path: 'https://youtu.be/', color: '#ff2929' },
   { name: 'WhatsApp', key: 'wa', aliases: ['wapp'], home: 'https://web.whatsapp.com', color: '#54dc89' },
   { name: 'GitHub', key: 'gh', aliases: ['git'], home: 'https://github.com', search: '/search?q=', path: '/', color: '#b9b5e6' },
@@ -57,59 +58,36 @@ export const sites: Site[] = [
   { name: 'Slack', key: 'sl', home: 'https://app.slack.com', color: '#e694c4' },
   { name: 'VK', key: 'vk', home: 'https://vk.com', path: '/', color: '#80bfff' },
   ...assistants, ...engines,
-]
+].map((site: Site) => ({ ...site, id: site.id ?? site.key }))
 
-type Preferences = {
-  engine: string
-  assistant: string
-  custom: Site[]
-  bindings: Record<string, string | Binding>
-  disabled: string[]
-  deleted: string[]
-  order: string[]
-  pins: string[]
-}
-
-export const defaults: Preferences = {
-  engine: 'g', assistant: 'gpt', custom: [],
-  bindings: {
-    gpt: { key: 'gpt', aliases: ['chatgpt', 'cgpt', 'chat'], color: '#75d6b9' },
-    claude: { key: 'cd', aliases: ['claude'], color: '#ea9775' },
-    p: { key: 'pplx', aliases: ['perplexity'], color: '#7acdd0' },
-    gemini: { key: 'gem', aliases: ['gemini'], color: '#9ebeff' },
-  },
-  disabled: ['qw', 'ya', 'bing'], deleted: [],
+export const defaults = {
+  engine: 'g', assistant: 'gpt', custom: [] as Site[],
+  bindings: {} as Record<string, Binding | undefined>,
+  disabled: ['qw', 'ya', 'bing'], deleted: [] as string[],
   order: ['g', 'yt', 'gpt', 'claude', 'gemini', 'gh', 'sp', 'gm', 'gd', 'x', 'tr', 'nf', 'amz'],
   pins: ['yt', 'wa', 'gm', 'gpt'],
 }
 
-export function catalog(prefs: Preferences) {
-  // Pins and defaults use the original ID even after a shortcut changes.
-  const builtins = sites.filter(site => !prefs.deleted.includes(site.key)).map(site => {
-    const value = prefs.bindings[site.key]
-    const change = typeof value === 'string' ? { key: value } : value
-    const key = change?.key ?? site.key
-    const name = site.name.toLowerCase().replaceAll(' ', '')
-    const aliases = change?.aliases ?? [name, ...site.aliases ?? []].filter(alias => alias !== site.key)
-    return { ...site, icon: site.key, ...change, id: site.key, key, names: [...new Set([key, ...aliases])] }
-  })
+export function catalog(prefs: typeof defaults) {
   const custom = prefs.custom.map(site => ({ ...site, id: 'custom:' + site.key, names: [site.key, ...site.aliases ?? []] }))
+  // Pins and defaults use the original ID even after a shortcut changes.
+  const builtins = sites.filter(site => !prefs.deleted.includes(site.id)).map(site => {
+    const change = prefs.bindings[site.id]
+    const key = change?.key ?? site.key
+    const aliases = change?.aliases ?? [site.name.toLowerCase(), ...site.aliases ?? []].filter(alias => alias !== site.key)
+    return { ...site, icon: site.id, ...change, names: [...new Set([key, ...aliases])] }
+  })
   const library = [...custom, ...builtins]
   const ids = new Map(library.map(site => [site.id, site]))
   const enabled = (site: { id: string }) => !prefs.disabled.includes(site.id)
   const all = library.filter(enabled)
-  const pins = [...new Set(prefs.pins.filter(id => ids.has(id) && !prefs.disabled.includes(id)))]
-  const lookup = new Map<string, typeof all[number]>()
-  for (const site of all) {
-    for (const name of site.names) lookup.set(name, site)
-  }
+  const pins = [...new Set(prefs.pins)].flatMap(id => all.find(site => site.id === id) ?? [])
+  const lookup = new Map(all.flatMap(site => site.names.map(name => [name, site] as const)))
   const web = [...builtins.filter(site => site.engine), ...custom.filter(site => site.search && !site.ai)].filter(enabled)
   const bots = [...builtins, ...custom].filter(site => site.ai && enabled(site))
   const engine = web.find(site => site.id === prefs.engine) ?? web[0]
   const assistant = bots.find(site => site.id === prefs.assistant) ?? bots[0]
-  const destinations = new Set(library.filter(site => site.search || site.ai).map(site => site.id))
-  const first = prefs.order.length ? prefs.order : ['yt', 'gpt', 'claude', 'p', 'gh', ...destinations]
-  const order = [...new Set([engine?.id, ...first])].filter(id => destinations.has(id))
+  const order = [...new Set([engine?.id, ...prefs.order])].filter(id => ids.get(id)?.search || ids.get(id)?.ai)
   const cycle = order.map(id => ids.get(id)!).filter(enabled)
   return { all, ids, lookup, web, bots, engine, assistant, pins, order, cycle }
 }
@@ -117,13 +95,16 @@ export function catalog(prefs: Preferences) {
 export type Entry = ReturnType<typeof catalog>['all'][number]
 export const standard = catalog(defaults)
 
+// File extensions that are not also domain endings.
+const files = /^[\w.-]+\.([cm]?[jt]sx?|json|ya?ml|toml|xml|csv|txt|log|sql|pdf|docx?|xlsx?|pptx?|html?|s?css|svg|png|jpe?g|gif|webp|php|go)$/i
+
 export function address(text: string) {
   if (/\s/.test(text)) return
   const explicit = /^https?:\/\//i.test(text)
   const local = /^(localhost|\[::1\]|(?:\d+\.){3}\d+)(?=[:/?#]|$)/i.test(text)
   if (!explicit && !local) {
     if (!/^(?:[\w-]+\.)+[a-z]{2,}(?=[:/?#]|$)/i.test(text)) return
-    if (/^[\w.-]+\.(js|jsx|tsx|json|txt|html|css)$/i.test(text)) return
+    if (files.test(text)) return
   }
   try {
     const url = new URL(explicit ? text : (local ? 'http://' : 'https://') + text)
@@ -144,7 +125,10 @@ type Route = {
 }
 
 function search(site: Site, term: string) {
-  if (site.search) return new URL(site.search, site.home).href + encodeURIComponent(term)
+  if (!site.search) return
+  const link = new URL(site.search, site.home).href
+  const text = encodeURIComponent(term)
+  return link.includes('%s') ? link.replace('%s', text) : link + text
 }
 
 const trailing = /\s!([\w-]*)$/
@@ -159,38 +143,38 @@ export function resolve(input: string, book = standard): Route {
   const raw = input.trim().toWellFormed()
   const { engine, assistant, lookup } = book
   // Never fall back to a web search for a URL containing credentials.
-  if (/https?:[\\/]+[^/?#\s]*@/i.test(raw)) {
+  if (/https?:[\\/]+[^/?#\s]*@|:\/\/[^/?#\s@:]*:[^/?#\s]*@/i.test(raw)) {
     return { site: engine, action: 'Blocked', term: '', error: 'Remove the username and password from the URL.' }
   }
   const link = address(raw)
   if (link) {
-    const site = { name: link.hostname, home: link.href, key: '' }
-    return { site, action: 'Open', term: '', url: site.home }
+    return { site: { name: link.hostname, home: link.href, key: '' }, action: 'Open', term: raw, url: link.href }
   }
 
   const suffix = !raw.startsWith('!') && raw.match(trailing)
-  const match = raw.match(/^!?([\w-]+)([?/]|\s+|$)(.*)$/s)
+  const [, name = '', mark = '', rest = ''] = raw.match(/^!?([\w-]*)([?/\s]|$)(.*)/s) ?? []
   const bang = !!suffix || raw.startsWith('!')
-  const key = (suffix ? suffix[1] : match?.[1] ?? '').toLowerCase()
+  const key = (suffix ? suffix[1] : name).toLowerCase()
   const site = bang && key === 'ai' ? assistant : lookup.get(key)
-  const part = suffix ? raw.slice(0, suffix.index) : match?.[3] ?? ''
+  const part = suffix ? raw.slice(0, suffix.index) : rest
   const term = part.trim().replace(/^"([^"]+)"$/, '$1')
-  const path = !suffix && match?.[2] === '/'
-  if (!bang && path && (site?.path || site?.engine) && /\s/.test(part)) {
+  const path = !suffix && mark === '/'
+  if (site && !term) return { site, term, action: 'Open', url: site.home }
+  // A slash can also be part of a search, such as “g/cm3 to kg”.
+  if (!bang && (!site || (path && (site.path ? /\s/.test(part) : site.search || site.ai)))) {
     return { site: engine, term: raw, action: 'Search', plain: true, url: search(engine, raw) }
   }
-  if (site && !term) return { site, term, action: 'Open', url: site.home }
-  if (site && path && site.path) {
-    const base = site.path.startsWith('https:') ? site.path : site.home + site.path
-    return { site, action: 'Open', term, url: new URL(base + term).href }
+  if (!site) return { site: engine, action: 'Choose', term, error: 'Choose a shortcut.' }
+  if (path && site.path) {
+    return { site, action: 'Open', term, url: new URL(new URL(site.path, site.home) + term).href }
   }
-  if (site && !path && (site.search || site.ai)) {
+  if (!path && (site.search || site.ai)) {
     // A full name like “Claude” can also be the subject of a web search.
-    const named = !bang && match?.[2] !== '?' && key === site.name.toLowerCase() && site !== engine
-    return { site, action: site.ai ? 'Ask' : 'Search', term, url: search(site, term), phrase: named ? raw : undefined }
+    const named = !bang && mark !== '?' && key === site.name.toLowerCase() && site !== engine
+    const url = search(site, term)
+    // Servers reject very long links, so long prompts are copied instead.
+    const long = site.ai && url && url.length > 8000
+    return { site, action: site.ai ? 'Ask' : 'Search', term, url: long ? undefined : url, phrase: named ? raw : undefined }
   }
-  if (bang || site) {
-    return { site: site ?? engine, action: 'Choose', term, error: site ? 'This shortcut only opens a site' : 'Choose a shortcut' }
-  }
-  return { site: engine, term: raw, action: 'Search', plain: true, url: search(engine, raw) }
+  return { site, action: 'Choose', term, error: 'This shortcut only opens a site.' }
 }

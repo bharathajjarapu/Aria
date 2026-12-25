@@ -8,7 +8,7 @@ try {
   const root = document.documentElement
   root.dataset.theme = prefs?.theme || 'dark'
   for (const mode of ['light', 'dark']) {
-    if (/^#[a-f0-9]{6}$/i.test(prefs?.[mode])) root.style.setProperty('--' + mode, prefs[mode])
+    if (prefs?.[mode]) root.style.setProperty('--' + mode, prefs[mode])
   }
   if (!prefs && !localStorage.getItem('aria-intro')) {
     localStorage.setItem('aria-intro', '1')

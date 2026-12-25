@@ -16,7 +16,7 @@ test('inactive shortcuts stay out of routes, pins, defaults and the Tab cycle', 
     order: ['yt', 'wa', 'claude', 'claude', 'dc', 'missing', 'gh'] })
   assert.equal(book.engine.key, 'ddg')
   assert.equal(book.assistant.key, 'cd')
-  assert.deepEqual(book.pins, ['gm'])
+  assert.deepEqual(book.pins.map(site => site.key), ['gm'])
   assert.deepEqual(book.cycle.map(site => site.key), ['ddg', 'cd', 'gh'])
   assert.ok(book.ids.has('yt'))
   assert.ok(!book.ids.has('wa'))
@@ -49,7 +49,8 @@ test('normal queries stay on the default engine', () => {
 })
 
 test('unknown bangs and unsupported actions keep user input local', () => {
-  for (const input of ['!nope secret', 'wa private message', '!', 'hello !zz', 'hello !']) {
+  assert.equal(resolve('! hello').term, 'hello')
+  for (const input of ['!nope secret', 'wa private message', 'wa/private message', '!', 'hello !zz', 'hello !']) {
     assert.equal(resolve(input).url, undefined)
     assert.ok(resolve(input).error)
   }
@@ -89,7 +90,7 @@ test('local addresses open over http', () => {
 })
 
 test('remaps update bangs and direct opens while preserving engine and AI choices', () => {
-  const book = catalog({ ...defaults, bindings: { g: 'web', gh: 'g', yt: 'video', gpt: 'ask' } })
+  const book = catalog({ ...defaults, bindings: { g: { key: 'web' }, gh: { key: 'g' }, yt: { key: 'video' }, gpt: { key: 'ask' } } })
   assert.equal(resolve('g/owner/project', book).url, 'https://github.com/owner/project')
   assert.equal(resolve('!web news', book).url, resolve('news', book).url)
   assert.equal(resolve('jazz !video', book).url, resolve('youtube jazz', book).url)
@@ -111,8 +112,14 @@ test('custom engines use their search origin and fall back after removal', () =>
   assert.equal(resolve('c++ api', catalog(prefs)).url, resolve('c++ api').url)
 })
 
+test('custom search links can place the query', () => {
+  const site = { key: 'docs', name: 'Docs', home: 'https://docs.test/', search: 'https://docs.test/?q=%s&lang=en' }
+  const book = catalog({ ...defaults, custom: [site] })
+  assert.equal(resolve('docs a&b $&', book).url, 'https://docs.test/?q=a%26b%20%24%26&lang=en')
+})
+
 test('credentials never become searches or shortcuts', () => {
-  for (const input of ['https://user:pass@example.com/', 'http://user@localhost', 'https://a:b@example.org !g']) {
+  for (const input of ['https://user:pass@example.com/', 'http://user@localhost', 'https://a:b@example.org !g', 'postgres://user:pass@db.test/app']) {
     const route = resolve(input)
     assert.ok(route.error)
     assert.equal(route.url, undefined)
@@ -123,7 +130,7 @@ test('credentials never become searches or shortcuts', () => {
 })
 
 test('technical queries stay searchable and local links preserve their paths', () => {
-  for (const input of ['node.js', 'next.js', 'package.json', '1.2.3.4foo', '4.18.0.305.el8', 'x/y chromosome', 'w/o sugar', 'g/cm3 to kg']) {
+  for (const input of ['node.js', 'next.js', 'package.json', 'index.ts', 'config.yml', 'report.pdf', '1.2.3.4foo', '4.18.0.305.el8', 'x/y chromosome', 'w/o sugar', 'g/cm3 to kg', 'g/cm3', 'claude/code', 'maps/reduce tutorial', 'npm error ssh://git@github.com/a/b']) {
     assert.ok(resolve(input).plain, input)
   }
   assert.equal(resolve('localhost').url, 'http://localhost/')
@@ -131,5 +138,6 @@ test('technical queries stay searchable and local links preserve their paths', (
   assert.equal(resolve('[::1]:8080').url, 'http://[::1]:8080/')
   assert.equal(resolve('gh/a/b?tab=issues#top').url, 'https://github.com/a/b?tab=issues#top')
   assert.equal(resolve('https://node.js').action, 'Open')
+  assert.equal(resolve('obsidian.md').action, 'Open')
   assert.equal(resolve('example.org/main.js').url, 'https://example.org/main.js')
 })
