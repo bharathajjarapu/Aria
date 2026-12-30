@@ -176,7 +176,6 @@ test('sidebar categories open a list or an editor, one at a time', async test =>
     assert.equal(await page.inputValue('[name=group]'), await page.getAttribute('nav [aria-current]', 'data-group'))
     await click('Cancel')
   }
-  // Every shortcut belongs to exactly one tab.
   assert.equal(total, catalog(defaults).ids.size)
   await click('About')
   assert.equal(await page.innerText('#about h2'), 'Aria')
@@ -570,7 +569,7 @@ test('a URL with credentials stays out of searches, suggestions and history', as
   const { page, press, fill, links, queries, saved } = await setup(test)
   await page.evaluate(() => { localStorage.aria = JSON.stringify({ remember: true, remote: true }) })
   await page.reload()
-  await fill('https://demo:password@example.org/')
+  await fill('https://demo:pass\tword@example.org/')
   assert.match(await page.innerText('#message'), /username and password/)
   assert.equal(await page.locator('#results button').count(), 0)
   await press('Enter')
@@ -591,6 +590,30 @@ test('search history is opt-in and suggestions share four slots', async test => 
   await page.check('#remember')
   await page.check('#remote')
   await press('Escape')
+  await fill('g github')
+  await press('Shift+Enter')
+  await fill('yt coffee')
+  await press('Shift+Enter')
+  await fill('gpt private')
+  await press('Shift+Enter')
+  assert.deepEqual((await saved()).history, ['github'])
+  await fill('gith')
+  await page.locator('[data-kind=completion]', { hasText: 'github' }).click()
+  assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search Google')
+  await fill('g x account recovery')
+  await press('Shift+Enter')
+  await fill('x ac')
+  await page.locator('[data-kind=destination]').click()
+  assert.equal(await page.inputValue('#query'), 'g x account recovery')
+  await fill('g gemini pricing')
+  await press('Shift+Enter')
+  await fill('gemini pric')
+  await press('ArrowDown')
+  assert.equal(await page.textContent('#results [aria-selected=true] small'), '!g')
+  assert.equal(await page.textContent('#open span'), 'Use')
+  await press('Enter')
+  assert.equal(await page.getAttribute('#target', 'aria-label'), 'Search Google')
+  assert.equal(await page.inputValue('#query'), 'g gemini pricing')
   await fill('rain boots')
   await press('Shift+Enter')
   await fill('rain')
@@ -670,19 +693,14 @@ test('clicking the empty page shows only pins, even when none are pinned', async
   assert.equal(await rows.count(), catalog(defaults).all.length)
 })
 
-test('default pins fit in a single row', async test => {
-  const { page } = await setup(test)
+test('default pins fit in one row and support arrow navigation', async test => {
+  const { page, press, fill } = await setup(test)
   await page.setViewportSize({ width: 1024, height: 768 })
   await page.mouse.click(720, 420)
   assert.deepEqual(await page.locator('#results small').allTextContents(), ['!yt', '!wa', '!gm', '!gpt'])
   await page.evaluate(() => document.fonts.ready)
   const tops = await page.locator('#results button').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().top))
   assert.equal(new Set(tops).size, 1)
-})
-
-test('side arrows navigate pins and leave typed text editable', async test => {
-  const { page, press, fill } = await setup(test)
-  await page.mouse.click(720, 420)
   const selected = page.locator('#results [aria-selected=true] small')
   await press('ArrowLeft')
   assert.equal(await selected.textContent(), '!gpt')
@@ -904,7 +922,9 @@ test('HTTP LAN selects the prompt before opening the provider', async test => {
   assert.equal(await page.evaluate(() => navigator.clipboard === undefined), true)
   await fill('gemini "Try again"')
   assert.equal(await page.textContent('#copy'), 'Select prompt')
-  await press('Enter')
+  await press('ArrowDown')
+  await page.click('#copy')
+  assert.equal(await page.getAttribute('#query', 'aria-activedescendant'), null)
   assert.deepEqual(links, [])
   assert.equal(await page.textContent('#copy'), 'Open Gemini')
   assert.equal(await page.locator('#query').evaluate((input: HTMLTextAreaElement) =>
@@ -956,7 +976,6 @@ test('icons accept only SVG up to 1 KB and can be reset after reload', async tes
   const upload = (text: string) => page.setInputFiles('#image', {
     name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(text),
   })
-  // Choosing a file clears the last error, and the new one appears once the file is read.
   const rejected = () => page.getByText('Choose a valid SVG up to 1 KB.').waitFor()
   await page.setInputFiles('#image', 'chrome/16.png')
   await rejected()

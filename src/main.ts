@@ -35,7 +35,6 @@ function fit() {
 
 if (!autosize) window.addEventListener('resize', fit)
 
-// Match the Enter hint to what Enter will do.
 function hint() {
   const kind = selection()?.dataset.kind
   enter.disabled = !kind && (!!route.error || !input.value.trim())
@@ -87,7 +86,6 @@ function option(label: string, text = label, hint = '', kind = 'completion') {
   return button
 }
 
-// Ask Google for suggestions after a short pause in typing.
 async function autocomplete(text: string) {
   if (sync() || !prefs.remote) return
   const url = 'https://suggestqueries.google.com/complete/search?client=chrome&q=' + encodeURIComponent(text.toWellFormed())
@@ -118,7 +116,6 @@ window.addEventListener('message', event => {
   suggest(event.data)
 })
 
-// Fill unused slots with unique, plain search suggestions.
 function suggest(items: unknown) {
   if (!Array.isArray(items)) return
   const seen = new Set([input.value.trim(), ...Array.from(results.children, item => item.textContent)].map(text => text.toLowerCase()))
@@ -157,10 +154,13 @@ function matches(raw: string) {
   if (route.error && !rows.length) {
     rows.push(option('Search the web', '!' + book.engine.key + ' ' + raw, '', 'destination'))
   }
-  if (route.plain && prefs.remember) {
+  if (prefs.remember && rows.length < limit) {
     for (const item of prefs.history) {
-      if (!item.toLowerCase().startsWith(text) || item === raw || !resolve(item, book).plain) continue
-      rows.push(option(item))
+      if (!item.toLowerCase().startsWith(text) || (item === raw && route.plain)) continue
+      const saved = resolve(item, book)
+      if (saved.action === 'Blocked') continue
+      const value = saved.plain ? item : query(book.engine.key, item)
+      rows.push(route.plain ? option(item, value) : option(item, value, '!' + book.engine.key, 'destination'))
       if (rows.length === limit) break
     }
   }
@@ -180,7 +180,7 @@ function update({ browse = false, live = false } = {}) {
   const previous = route
   morph(raw || browse ? 'active' : 'idle')
   route = resolve(raw, book)
-  // A destination inserted by Tab is always a command.
+  // Keep a shortcut chosen with Tab explicit while the user types.
   const continuing = previous.site === route.site && previous.term && !previous.phrase &&
     route.site.key === route.site.name.toLowerCase()
   if (live ? continuing : raw !== previous.phrase) route.phrase = undefined
@@ -264,12 +264,13 @@ async function go({ tab = false, clipboard = false } = {}) {
   if (!input.value.trim() || route.error || form.inert) return
   stop()
   const current = route
-  const { site, action, term, plain } = current
+  const { site, action, term } = current
   let url = current.url
   if (action === 'Ask' && (clipboard || manual || prefs.copy || !url)) {
     const copied = manual || await navigator.clipboard?.writeText(term).then(() => true, () => false)
     if (route !== current || dialog.open || form.inert) return
     if (!copied) {
+      deselect()
       manual = true
       input.focus()
       const start = input.value.indexOf(term)
@@ -283,7 +284,7 @@ async function go({ tab = false, clipboard = false } = {}) {
     url = site.home
   }
   if (!url) return
-  if (plain) remember(term)
+  if (action === 'Search' && (site.engine || site === book.engine)) remember(term)
   if (tab || prefs.tab) {
     window.open(url, '_blank', 'noreferrer')
     edit('')
@@ -325,7 +326,7 @@ window.addEventListener('pageshow', event => {
   edit('')
 })
 
-// Firefox 140 and older Safari need an explicit backdrop handler.
+// Handle backdrop clicks in browsers without closedBy.
 if (!('closedBy' in HTMLDialogElement.prototype)) {
   dialog.addEventListener('pointerdown', event => {
     if (event.target === dialog && !event.button) dialog.close()

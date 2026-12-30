@@ -12,7 +12,7 @@ await build({
   build: { assets: 'assets' },
 })
 
-for (const file of ['favicon.svg', 'OFL.txt']) {
+for (const file of ['favicon.svg', 'OFL.txt', 'lucide.txt']) {
   await copyFile('public/' + file, folder + file)
 }
 

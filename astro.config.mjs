@@ -1,6 +1,6 @@
 import { defineConfig } from 'astro/config'
 
 export default defineConfig({
-  site: process.env.SITE_URL || process.env.CF_PAGES_URL,
+  site: 'https://aria.bhrt.fyi',
   devToolbar: { enabled: false },
 })

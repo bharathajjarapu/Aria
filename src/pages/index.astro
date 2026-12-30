@@ -8,7 +8,7 @@ import theme from '../../chrome/theme.js?raw'
 
 const extension = import.meta.env.MODE === 'extension'
 const description = 'Search the web, open pinned sites and ask AI from a customizable homepage.'
-const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
+const image = new URL('/og.png', Astro.site).href
 ---
 <!doctype html>
 <html lang="en">
@@ -21,7 +21,7 @@ const image = Astro.site ? new URL('/og.png', Astro.site).href : '/og.png'
       <meta property="og:type" content="website" />
       <meta property="og:title" content="Aria" />
       <meta property="og:description" content={description} />
-      {Astro.site && <meta property="og:url" content={Astro.site.href} />}
+      <meta property="og:url" content={Astro.site?.href} />
       <meta property="og:image" content={image} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />

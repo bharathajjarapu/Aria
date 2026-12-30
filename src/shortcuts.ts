@@ -68,7 +68,7 @@ function reorder(items: string[]) {
   arrange()
 }
 
-// Move a destination and focus its button so it can move again.
+// Restore focus so the keyboard can move the same destination again.
 function move(id: string, target: string) {
   const items = [...book.order]
   const from = items.indexOf(id)
@@ -135,6 +135,7 @@ function arrange() {
 
 // Firefox picks an option on key presses while a menu is closed, so open it instead.
 for (const menu of [destination, restore]) menu.onkeydown = event => {
+  if (!menu.showPicker) return
   if (event.ctrlKey || event.metaKey || !/^(Arrow|Home|End|Page|.$)/.test(event.key) || menu.matches(':open')) return
   event.preventDefault()
   menu.showPicker()
@@ -274,7 +275,6 @@ function collect() {
   return true
 }
 
-// Keep only one icon source active.
 function setIcon(value = '') {
   file.value = ''
   mark.value = value.startsWith('text:') ? value.slice(5) : ''
@@ -340,7 +340,7 @@ function draw(target?: EventTarget | null) {
   preview.querySelector('b')!.textContent = bot ? 'Explain AI' : editing?.id === 'yt' ? 'Lofi beats' : 'Northern lights'
 }
 
-// Add or replace a custom shortcut and carry a new key over to other settings.
+// Changing a custom key also changes its ID in saved settings.
 function change(next: Site) {
   if (!next.engine && lastEngine()) return
   const id = editing?.id
