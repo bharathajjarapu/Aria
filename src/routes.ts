@@ -95,7 +95,7 @@ export function catalog(prefs: typeof defaults) {
 export type Entry = ReturnType<typeof catalog>['all'][number]
 export const standard = catalog(defaults)
 
-// File extensions that are not also domain endings.
+// Treat these bare filenames as searches.
 const files = /^[\w.-]+\.([cm]?[jt]sx?|json|ya?ml|toml|xml|csv|txt|log|sql|pdf|docx?|xlsx?|pptx?|html?|s?css|svg|png|jpe?g|gif|webp|php|go)$/i
 
 export function address(text: string) {
@@ -139,18 +139,24 @@ export function query(key: string, term: string) {
   return trailing.test(text) ? '!' + text : text
 }
 
+// URL parsing can mistake prose after a valid address for a username.
+function credentials(input: string, term: string) {
+  if (!input.includes('@')) return false
+  const text = input.replace(/(https?:\/\/[\w.-]+\.[a-z]+): (?=[^\s@]+ )/gi, '$1 ')
+  if (/https?:[\\/]+[^/?#\s]*@|:\/\/[^/?#\s@:]*:(?!\d+[,;]?\s)[^/?#]*@/i.test(text)) return true
+  const [first, second] = term.split(/\s+/, 2)
+  if (second && !second.includes('@') && address(first)) return false
+  try {
+    const url = new URL(term)
+    return /^https?:$/.test(url.protocol) && !!(url.username || url.password)
+  } catch {
+    return false
+  }
+}
+
 export function resolve(input: string, book = standard): Route {
   const raw = input.trim().toWellFormed()
   const { engine, assistant, lookup } = book
-  // Never fall back to a web search for a URL containing credentials.
-  if (/https?:[\\/]+[^/?#\s]*@|:\/\/[^/?#\s@:]*:[^/?#\s]*@/i.test(raw)) {
-    return { site: engine, action: 'Blocked', term: '', error: 'Remove the username and password from the URL.' }
-  }
-  const link = address(raw)
-  if (link) {
-    return { site: { name: link.hostname, home: link.href, key: '' }, action: 'Open', term: raw, url: link.href }
-  }
-
   const suffix = !raw.startsWith('!') && raw.match(trailing)
   const [, name = '', mark = '', rest = ''] = raw.match(/^!?([\w-]*)([?/\s]|$)(.*)/s) ?? []
   const bang = !!suffix || raw.startsWith('!')
@@ -158,8 +164,15 @@ export function resolve(input: string, book = standard): Route {
   const site = bang && key === 'ai' ? assistant : lookup.get(key)
   const part = suffix ? raw.slice(0, suffix.index) : rest
   const term = part.trim().replace(/^"([^"]+)"$/, '$1')
-  const path = !suffix && mark === '/'
+  if (credentials(raw, site || bang ? term : raw)) {
+    return { site: engine, action: 'Blocked', term: '', error: 'Remove the username and password from the URL.' }
+  }
   if (site && !term) return { site, term, action: 'Open', url: site.home }
+  const link = address(raw)
+  if (link) {
+    return { site: { name: link.hostname, home: link.href, key: '' }, action: 'Open', term: raw, url: link.href }
+  }
+  const path = !suffix && mark === '/'
   // A slash can also be part of a search, such as “g/cm3 to kg”.
   if (!bang && (!site || (path && (site.path ? /\s/.test(part) : site.search || site.ai)))) {
     return { site: engine, term: raw, action: 'Search', plain: true, url: search(engine, raw) }

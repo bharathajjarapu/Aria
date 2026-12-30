@@ -36,7 +36,7 @@ main { position: fixed; inset: 0; overflow: clip }
 #outline { stroke: currentColor; stroke-width: var(--stroke); stroke-linejoin: round; stroke-linecap: round }
 #surface { z-index: 1; clip-path: url(#mask); background: var(--brand); color: var(--label) }
 .plain { --texture: none }
-/* Step the drift at 30fps so the compositor redraws half as often, and stop after three loops */
+/* Limit texture updates to 30 per second. */
 #texture {
   display: var(--texture, block); position: absolute; top: -130px; width: calc(100% + 226px); height: calc(100% + 130px);
   fill: currentColor; opacity: .2; animation: drift 10.4s steps(312) 3;

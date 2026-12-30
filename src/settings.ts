@@ -20,6 +20,7 @@ const access = {
 declare const chrome: {
   permissions: {
     request(options: typeof access): Promise<boolean>
+    getAll(): Promise<typeof access>
     contains(options: typeof access): Promise<boolean>
     remove(options: typeof access): Promise<boolean>
     onRemoved: { addListener(listener: () => void): void }
@@ -30,10 +31,15 @@ const permissions = import.meta.env.MODE === 'extension' ? chrome.permissions : 
 if (permissions) {
   // Keep suggestions and Google access in step after an import or a browser change.
   const check = async () => {
-    if (await permissions.contains(access) === prefs.remote) return
-    if (!prefs.remote) return permissions.remove(access)
-    save({ remote: false })
-    update()
+    const { origins, data_collection } = await permissions.getAll()
+    const host = origins.includes(access.origins[0])
+    const consent = data_collection?.includes('searchTerms')
+    if (prefs.remote && host && (!access.data_collection || consent)) return
+    if (prefs.remote) {
+      save({ remote: false })
+      update()
+    }
+    if (host || consent) await permissions.remove(access)
   }
   permissions.onRemoved.addListener(check)
   window.addEventListener('preferences', check)
@@ -81,7 +87,6 @@ for (const field of fields) {
   field.onchange = () => change(field instanceof HTMLInputElement ? field.checked : field.value)
 
   async function change(value: typeof initial[typeof name]) {
-    // Only ask for Google access when suggestions are switched on.
     if (permissions && name === 'remote') {
       if (value) value = await permissions.request(access).catch(() => false)
       else permissions.remove(access)

@@ -7,7 +7,6 @@ export function letters(text: string) {
   return Array.from(new Intl.Segmenter().segment(text.slice(0, 64).trim()), part => part.segment).slice(0, 2).join('').trimEnd()
 }
 
-// Check the SVG root and UTF-8 size for both uploads and backups.
 export function isSvg(text: string) {
   if (!text.startsWith('<') || new TextEncoder().encode(text).length > 1024) return false
   return new DOMParser().parseFromString(text, 'image/svg+xml').documentElement instanceof SVGSVGElement
@@ -30,7 +29,6 @@ export function icon(site: Site) {
   return icons.getElementById(site.icon ?? '')?.firstElementChild?.cloneNode(true) ?? [...site.name][0].toUpperCase()
 }
 
-// Choose dark or light text for a background color.
 export function contrast(color: string) {
   const [red, green, blue] = color.slice(1).match(/../g)!.map(pair => {
     const channel = parseInt(pair, 16) / 255

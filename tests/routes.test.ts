@@ -68,7 +68,7 @@ test('AI requests have their own routing and clipboard fallback', () => {
   }
 })
 
-test('only valid web destinations can open directly', () => {
+test('direct links reject invalid addresses and use HTTP for local hosts by default', () => {
   for (const text of [
     'javascript:alert(1)',
     'data:text/html,test',
@@ -80,9 +80,6 @@ test('only valid web destinations can open directly', () => {
     assert.equal(address(text), undefined)
     assert.notEqual(resolve(text).action, 'Open')
   }
-})
-
-test('local addresses open over http', () => {
   assert.equal(address('localhost:4321')?.href, 'http://localhost:4321/')
   assert.equal(address('192.168.1.1/admin')?.href, 'http://192.168.1.1/admin')
   assert.equal(address('https://localhost:8443')?.href, 'https://localhost:8443/')
@@ -119,7 +116,14 @@ test('custom search links can place the query', () => {
 })
 
 test('credentials never become searches or shortcuts', () => {
-  for (const input of ['https://user:pass@example.com/', 'http://user@localhost', 'https://a:b@example.org !g', 'postgres://user:pass@db.test/app']) {
+  for (const input of [
+    'https://user:pass@example.com/', 'http://user@localhost', 'https://a:b@example.org !g',
+    'postgres://user:pass@db.test/app', 'https://user:two words@example.org/', 'g http://user:pa\nss@host',
+    'g https://user:two words@example.org/', 'https://first last@example.org !g',
+    'g https://user @example.org/', 'https://user @example.org/',
+    'gpt review https://user:two words@example.org/', 'https://user:123 words@example.org/',
+    'gpt review https://user: two words@example.org/', 'https://example.org: password@example.org/',
+  ]) {
     const route = resolve(input)
     assert.ok(route.error)
     assert.equal(route.url, undefined)
@@ -127,6 +131,13 @@ test('credentials never become searches or shortcuts', () => {
   }
   assert.equal(resolve('https://example.com/@user').action, 'Open')
   assert.equal(resolve('gpt compare https://example.com with @Aria').action, 'Ask')
+  assert.equal(resolve('gpt https://example.org for @Aria').action, 'Ask')
+  assert.equal(resolve('gpt http://localhost:3000 fails for me@example.org').action, 'Ask')
+  assert.equal(resolve('gpt Rewrite https://example.org Contact: support@example.org').action, 'Ask')
+  assert.equal(resolve('gpt Rewrite https://example.org: contact support@example.org').action, 'Ask')
+  assert.equal(resolve('gpt why does http://localhost:3000 return 401 for test@example.com').action, 'Ask')
+  assert.equal(resolve('gpt Summarise https://example.com\n@sam asked for it').action, 'Ask')
+  assert.equal(resolve('gpt compose: redis://cache:6379, notify ops@example.com').action, 'Ask')
 })
 
 test('technical queries stay searchable and local links preserve their paths', () => {
@@ -134,6 +145,8 @@ test('technical queries stay searchable and local links preserve their paths', (
     assert.ok(resolve(input).plain, input)
   }
   assert.equal(resolve('localhost').url, 'http://localhost/')
+  const local = { key: 'localhost', name: 'Dev', home: 'http://localhost:4321/' }
+  assert.equal(resolve('localhost', catalog({ ...defaults, custom: [local] })).url, local.home)
   assert.equal(resolve('localhost/admin').url, 'http://localhost/admin')
   assert.equal(resolve('[::1]:8080').url, 'http://[::1]:8080/')
   assert.equal(resolve('gh/a/b?tab=issues#top').url, 'https://github.com/a/b?tab=issues#top')

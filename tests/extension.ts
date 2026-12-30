@@ -63,7 +63,7 @@ test('Aria opens offline on new tabs and shares settings between them', async te
   const last = await context.newPage()
   await last.addInitScript(() => {
     const { permissions } = (window as any).chrome
-    permissions.contains = async () => true
+    permissions.getAll = async () => ({ origins: ['https://suggestqueries.google.com/*'] })
     permissions.remove = async () => document.documentElement.classList.add('removed')
   })
   await last.goto('chrome://newtab/')
