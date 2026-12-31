@@ -42,11 +42,29 @@ async function setup(test: TestContext, origin = 'https://aria.test') {
   return { page, context, links, queries, press, fill, click, saved }
 }
 
-test('flight, flattening, spring, cancellation, resize and reduced motion', async test => {
+test('motion presets work independently of reduced motion', async test => {
+  const { page, click } = await setup(test)
+  await click('Settings')
+  await click('Appearance')
+  assert.equal(await page.inputValue('#motion'), 'smooth')
+  const speeds = { Smooth: 400, Quick: 175, Off: 0 }
+  assert.deepEqual(await page.locator('#motion option').allTextContents(), Object.keys(speeds))
+  for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+    await page.emulateMedia({ reducedMotion })
+    for (const [label, speed] of Object.entries(speeds)) {
+      await page.selectOption('#motion', { label })
+      const duration = await page.locator('main').evaluate(main => getComputedStyle(main).getPropertyValue('--duration'))
+      const animation = await page.locator('#texture').evaluate(texture => getComputedStyle(texture).animationName)
+      assert.equal(Number(duration), speed)
+      assert.equal(animation, speed ? 'drift' : 'none')
+    }
+  }
+})
+
+test('flight, flattening, spring, cancellation, resize and motion off', async test => {
   const { page, fill, press } = await setup(test)
   const tip = () => page.locator('#edge').evaluate(edge => (edge as SVGPathElement).getBBox().width)
   const run = (time: number) => page.clock.runFor(time)
-  await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
   await page.clock.pauseAt(new Date('2026-01-01T12:00:01Z'))
   assert.equal(await tip(), 84)
@@ -86,7 +104,10 @@ test('flight, flattening, spring, cancellation, resize and reduced motion', asyn
   assert.ok(await page.isHidden('#cancel'))
   assert.ok(await page.isVisible('#gear'))
   assert.ok(await page.isVisible('#erase'))
-  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.evaluate(() => {
+    localStorage.aria = JSON.stringify({ motion: 'off' })
+    window.dispatchEvent(new Event('storage'))
+  })
   await press('Escape')
   assert.equal(await tip(), 72)
   await fill('yt jazz')
@@ -693,6 +714,23 @@ test('clicking the empty page shows only pins, even when none are pinned', async
   assert.equal(await rows.count(), catalog(defaults).all.length)
 })
 
+test('Tab focuses the center arrow and Enter or Space reveals pins', async test => {
+  const { page, press } = await setup(test)
+  await page.waitForSelector('#query:focus')
+  const pins = page.getByRole('button', { name: 'Show pinned sites' })
+  for (const key of ['Enter', 'Space']) {
+    await press('Tab')
+    assert.ok(await pins.evaluate(button => button.matches(':focus-visible')))
+    await press(key)
+    assert.ok(await pins.isHidden())
+    assert.equal(await page.locator('#query:focus').count(), 1)
+    assert.deepEqual(await page.locator('#results small').allTextContents(), ['!yt', '!wa', '!gm', '!gpt'])
+    await press('ArrowDown')
+    assert.equal(await page.textContent('#results [aria-selected=true] small'), '!yt')
+    await press('Escape')
+  }
+})
+
 test('default pins fit in one row and support arrow navigation', async test => {
   const { page, press, fill } = await setup(test)
   await page.setViewportSize({ width: 1024, height: 768 })
@@ -753,7 +791,7 @@ test('destinations use the latest prompt and preserve punctuation', async test =
   await page.keyboard.type('Arc')
   await press('Tab')
   assert.equal(await page.inputValue('#query'), 'yt Arc')
-  assert.ok(await page.isVisible('#logo svg'))
+  await page.locator('#logo svg').waitFor()
   await press('Tab')
   assert.equal(await page.inputValue('#query'), 'gpt Arc')
   await fill('hello!')

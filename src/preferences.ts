@@ -100,9 +100,11 @@ function apply(changes: Partial<typeof initial>) {
   if (changes.dark) background('dark', prefs.dark)
   if (root.dataset.theme !== prefs.theme) {
     const theme = () => { root.dataset.theme = prefs.theme }
-    if (root.dataset.motion && prefs.motion !== 'off' && document.startViewTransition &&
-        !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      document.startViewTransition(theme)
+    if (root.dataset.motion && prefs.motion !== 'off' && document.startViewTransition) {
+      // A second theme change can interrupt the first transition.
+      document.startViewTransition(theme).ready.catch(error => {
+        if (error.name !== 'AbortError') throw error
+      })
     } else theme()
   }
   root.dataset.motion = prefs.motion

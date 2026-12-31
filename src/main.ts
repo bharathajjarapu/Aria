@@ -13,6 +13,7 @@ const form = document.querySelector<HTMLFormElement>('#search')!
 const target = document.querySelector<HTMLButtonElement>('#target')!
 const copy = document.querySelector<HTMLButtonElement>('#copy')!
 const cancel = document.querySelector<HTMLButtonElement>('#cancel')!
+const pins = document.querySelector<HTMLButtonElement>('#pins')!
 const gear = document.querySelector<HTMLButtonElement>('#gear')!
 const results = document.querySelector<HTMLElement>('#results')!
 const message = document.querySelector('#message')!
@@ -308,7 +309,7 @@ cancel.onclick = () => {
 }
 input.oninput = () => update({ live: true })
 main.onclick = event => {
-  if (event.target !== main && event.target !== input) return
+  if (event.target !== main && event.target !== input && event.target !== pins) return
   input.focus()
   if (input.value.trim()) deselect()
   else update({ browse: true })

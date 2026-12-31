@@ -63,6 +63,7 @@ const image = new URL('/og.png', Astro.site).href
           <div id="message" role="status"></div>
         </div>
       </form>
+      <button id="pins" aria-label="Show pinned sites" aria-controls="results" aria-haspopup="listbox"></button>
       <div id="intro">{extension ? 'Click anywhere to search or see pins' : 'Type to search · Click for pins'}</div>
       <footer id="hints">
         <button id="cycle"><kbd>Tab</kbd>Switch</button>

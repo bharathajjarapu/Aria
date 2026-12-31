@@ -23,7 +23,6 @@
 :root.lower { --case: none }
 :root[data-motion=fast] { --duration: 175 }
 :root[data-motion=off] { --duration: 0 }
-@media (prefers-reduced-motion: reduce) { :root { --duration: 0 !important } }
 * { box-sizing: border-box; scrollbar-width: none }
 [hidden] { display: none !important }
 body { margin: 0; background: var(--paper); color: var(--text); font: 800 1rem var(--font) }
@@ -44,8 +43,7 @@ main { position: fixed; inset: 0; overflow: clip }
 @keyframes drift { to { transform: translate(-225.167px,130px) } }
 .paused #texture, body:has(dialog[open]) #texture { animation-play-state: paused }
 body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
-[data-motion=off] #texture { animation: none }
-@media (prefers-reduced-motion: reduce) { #texture { animation: none } }
+[data-motion=off] :is(#texture, #cancel) { animation-name: none }
 #target {
   position: absolute; top: 50%; width: calc(var(--panel) - var(--stroke));
   display: grid; justify-items: center; gap: 1.2vmin; text-transform: var(--case);
@@ -70,6 +68,8 @@ body:has(#settings[open]) :is(main, #tools button) { filter: blur(8px) }
   text-align: center; letter-spacing: -.031em; text-transform: var(--case);
 }
 #query::placeholder { color: color-mix(in srgb, var(--text) 52%,transparent) }
+#pins { position: absolute; inset: 0; margin: auto; width: 13vmin; height: 23vmin; border-radius: 1vmin }
+main:not([data-state=idle]) #pins { display: none }
 [data-state=idle] #search { opacity: 0; bottom: 50%; transform: translateY(50%) }
 [data-state=idle] #query { min-height: 24vmin }
 #results {
